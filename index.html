@@ -5327,7 +5327,7 @@ function exportTimetableExcel() {
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws['!merges'] = merges;
   ws['!rows'] = rowHeights;
-  ws['!cols'] = [{ wch: 15 }, { wch: 16 }, ...classCols.map(() => ({ wch: 36 }))];
+  ws['!cols'] = [{ wch: 12 }, { wch: 12 }, ...classCols.map(() => ({ wch: 36 }))];
   ws['!pageSetup'] = { orientation: 'landscape', paperSize: 9, fitToWidth: 1, fitToHeight: 1 };
 
   const lastRowIdx = curRow - 1;
