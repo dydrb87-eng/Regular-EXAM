@@ -4723,10 +4723,21 @@ function getTimetableClassColumns(gen) {
     if (moveNums.length > 0 && cfg?.moveRoom) {
       parts.push(`${formatSeatNumRanges(moveNums)} : ${cfg.moveRoom}`);
     }
+    let headerLines = [];
+    if (parts.length === 1) {
+      headerLines = [`(${parts[0]})`];
+    } else if (parts.length >= 2) {
+      headerLines = parts.map((p, idx) => {
+        if (idx === 0) return `(${p}`;
+        if (idx === parts.length - 1) return `${p})`;
+        return p;
+      });
+    }
     return {
       clsKey,
       grade,
-      headerSub: parts.length > 0 ? `(${parts.join(' / ')})` : ''
+      headerLines,
+      headerText: headerLines.join('\n')
     };
   });
 }
@@ -4791,7 +4802,7 @@ function renderTimetableOutput() {
           <tr>
             <th class="col-day" style="width:120px; background:#FFFF00; color:#0f172a;">날짜</th>
             <th class="col-period" style="width:115px; background:#FFFF00; color:#0f172a;">교시</th>
-            ${classCols.map(c => `<th style="background:#FFFF00; color:#0f172a;">${c.clsKey}${c.headerSub ? `<br><small style="font-weight:600; font-size:11px; color:#334155;">${c.headerSub}</small>` : ''}</th>`).join('')}
+            ${classCols.map(c => `<th style="background:#FFFF00; color:#0f172a; vertical-align:middle;"><div>${c.clsKey}</div>${c.headerLines?.length ? `<div style="text-align:left; font-weight:600; font-size:11px; color:#334155; line-height:1.35; margin-top:3px; padding-left:4px;">${c.headerLines.join('<br>')}</div>` : ''}</th>`).join('')}
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>
@@ -5182,9 +5193,15 @@ function exportTimetableExcel() {
   merges.push({ s: { r: 0, c: 0 }, e: { r: 0, c: lastColIdx } });
   rowHeights.push({ hpt: 34 });
 
-  // Row 1: 헤더 (날짜, 교시, 학급별 + 잔류/이동 교실) - 샛노란색 적용
-  aoa.push(['날짜', '교시', ...classCols.map(c => c.headerSub ? `${c.clsKey}\n${c.headerSub}` : c.clsKey)]);
-  rowHeights.push({ hpt: 38 });
+  // Row 1: 헤더 1행 (날짜, 교시, 학급명) - 샛노란색 적용
+  aoa.push(['날짜', '교시', ...classCols.map(c => c.clsKey)]);
+  rowHeights.push({ hpt: 22 });
+
+  // Row 2: 헤더 2행 (번호 : 교실 요약 - 왼쪽 정렬, 날짜·교시는 Row 1과 병합)
+  aoa.push(['', '', ...classCols.map(c => c.headerText || '')]);
+  rowHeights.push({ hpt: 30 });
+  merges.push({ s: { r: 1, c: 0 }, e: { r: 2, c: 0 } });
+  merges.push({ s: { r: 1, c: 1 }, e: { r: 2, c: 1 } });
 
   const cellStyles = {}; // `${r},${c}` -> styleObj
 
@@ -5196,17 +5213,26 @@ function exportTimetableExcel() {
       alignment: { horizontal: 'center', vertical: 'center' }
     };
   }
-  // Row 1 헤더 스타일 (날짜 포함 행: 샛노란색 + 굵은 테두리)
+  // Row 1 헤더 스타일 (학급명 가운데 정렬)
   for (let c = 0; c <= lastColIdx; c++) {
     cellStyles[`1,${c}`] = {
-      font: { name: '맑은 고딕', sz: c >= 2 ? 10 : 11, bold: true, color: { rgb: '0F172A' } },
+      font: { name: '맑은 고딕', sz: 11, bold: true, color: { rgb: '0F172A' } },
       fill: { fgColor: { rgb: 'FFFF00' } },
       border: tableBorder,
       alignment: { horizontal: 'center', vertical: 'center', wrapText: true }
     };
   }
+  // Row 2 헤더 스타일 (번호 : 교실 요약 왼쪽 정렬)
+  for (let c = 0; c <= lastColIdx; c++) {
+    cellStyles[`2,${c}`] = {
+      font: { name: '맑은 고딕', sz: 9.5, bold: true, color: { rgb: '334155' } },
+      fill: { fgColor: { rgb: 'FFFF00' } },
+      border: tableBorder,
+      alignment: { horizontal: c >= 2 ? 'left' : 'center', vertical: 'center', wrapText: true }
+    };
+  }
 
-  let curRow = 2;
+  let curRow = 3;
   for (const d of gen.days) {
     const dayStartRow = curRow;
     const dayLabel = state.dayDates[d] ? `${d}\n(${state.dayDates[d]})` : d;
@@ -5288,10 +5314,10 @@ function exportTimetableExcel() {
   for (const [rc, st] of Object.entries(cellStyles)) {
     const [r, c] = rc.split(',').map(Number);
     if (r >= 1) {
-      const isDayBottom = r >= 2 && ((r - 2) % gen.maxPeriod === gen.maxPeriod - 1);
+      const isDayBottom = r >= 3 && ((r - 3) % gen.maxPeriod === gen.maxPeriod - 1);
       st.border = {
-        top: r === 1 ? thickSide : thinSide,
-        bottom: (r === 1 || r === lastRowIdx || isDayBottom) ? thickSide : thinSide,
+        top: (r === 1) ? thickSide : (r === 2 && c >= 2 ? { style: 'none' } : thinSide),
+        bottom: (r === 2 || r === lastRowIdx || isDayBottom) ? thickSide : (r === 1 && c >= 2 ? { style: 'none' } : thinSide),
         left: c === 0 ? thickSide : thinSide,
         right: (c === 0 || c === 1 || c === lastColIdx) ? thickSide : thinSide
       };
