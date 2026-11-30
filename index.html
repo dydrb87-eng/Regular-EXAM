@@ -4718,25 +4718,36 @@ function getTimetableClassColumns(gen) {
 
     const parts = [];
     if (stayNums.length > 0 && cfg?.stayRoom) {
-      parts.push(`${formatSeatNumRanges(stayNums)} : ${cfg.stayRoom}`);
+      parts.push({ room: cfg.stayRoom, nums: formatSeatNumRanges(stayNums) });
     }
     if (moveNums.length > 0 && cfg?.moveRoom) {
-      parts.push(`${formatSeatNumRanges(moveNums)} : ${cfg.moveRoom}`);
+      parts.push({ room: cfg.moveRoom, nums: formatSeatNumRanges(moveNums) });
     }
     let headerLines = [];
+    let headerHtmlLines = [];
     if (parts.length === 1) {
-      headerLines = [`(${parts[0]})`];
+      const p = parts[0];
+      headerLines = [`(${p.room} : ${p.nums})`];
+      headerHtmlLines = [`(<span style="color:#dc2626; font-weight:700;">${p.room}</span> : ${p.nums})`];
     } else if (parts.length >= 2) {
       headerLines = parts.map((p, idx) => {
-        if (idx === 0) return `(${p}`;
-        if (idx === parts.length - 1) return `${p})`;
-        return p;
+        const txt = `${p.room} : ${p.nums}`;
+        if (idx === 0) return `(${txt}`;
+        if (idx === parts.length - 1) return `${txt})`;
+        return txt;
+      });
+      headerHtmlLines = parts.map((p, idx) => {
+        const html = `<span style="color:#dc2626; font-weight:700;">${p.room}</span> : ${p.nums}`;
+        if (idx === 0) return `(${html}`;
+        if (idx === parts.length - 1) return `${html})`;
+        return html;
       });
     }
     return {
       clsKey,
       grade,
       headerLines,
+      headerHtmlLines,
       headerText: headerLines.join('\n')
     };
   });
@@ -4802,7 +4813,7 @@ function renderTimetableOutput() {
           <tr>
             <th class="col-day" style="width:120px; background:#FFFF00; color:#0f172a;">날짜</th>
             <th class="col-period" style="width:115px; background:#FFFF00; color:#0f172a;">교시</th>
-            ${classCols.map(c => `<th style="background:#FFFF00; color:#0f172a; vertical-align:middle;"><div>${c.clsKey}</div>${c.headerLines?.length ? `<div style="text-align:left; font-weight:600; font-size:11px; color:#334155; line-height:1.35; margin-top:3px; padding-left:4px;">${c.headerLines.join('<br>')}</div>` : ''}</th>`).join('')}
+            ${classCols.map(c => `<th style="background:#FFFF00; color:#0f172a; vertical-align:middle;"><div>${c.clsKey}</div>${c.headerHtmlLines?.length ? `<div style="text-align:left; font-weight:600; font-size:11px; color:#334155; line-height:1.35; margin-top:3px; padding-left:4px;">${c.headerHtmlLines.join('<br>')}</div>` : ''}</th>`).join('')}
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>
