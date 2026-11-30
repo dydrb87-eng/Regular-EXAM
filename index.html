@@ -1120,7 +1120,8 @@
       .seat-columns { align-items: flex-start; }
       .seat-col-block { gap: 30px; }
       table.seat-card td { height: var(--print-row-h, 27px); padding: 1px 3px; line-height: 1.15; }
-      .exam-tt-box { box-shadow: none; border: none; padding: 0; }
+      .exam-tt-box { box-shadow: none; border: none; padding: 0; zoom: var(--tt-print-zoom, 1); overflow: visible !important; }
+      .exam-tt-box table.tt-output { page-break-inside: avoid; break-inside: avoid; }
     }
   </style>
 </head>
@@ -4777,6 +4778,7 @@ function renderTimetableOutput() {
   const classCols = getTimetableClassColumns(gen);
   const title = `${state.year}학년도 ${state.semester}학기 ${state.examRound} 정기시험 시간표`;
 
+  let maxSubjsPerCell = 1;
   let rowsHtml = '';
   for (const d of gen.days) {
     const dateTxt = state.dayDates[d] ? `<br><small style="font-weight:600; color:#334155;">(${state.dayDates[d]})</small>` : '';
@@ -4789,11 +4791,12 @@ function renderTimetableOutput() {
       rowsHtml += `<td class="col-period" style="font-weight:700; background:#ffffff; color:#0f172a;">${p}교시<br><small style="font-weight:500; color:#475569;">(${timeRange})</small></td>`;
       for (const col of classCols) {
         const dispList = getClassSubjectsForSlot(gen, d, p, col);
+        if (dispList.length > maxSubjsPerCell) maxSubjsPerCell = dispList.length;
         const isSelf = state.selfStudy[`${d}|${p}|${col.grade}`];
         let cellText = '<span style="color:#94a3b8;">-</span>';
         let cellBg = '#ffffff';
         if (dispList.length > 0) {
-          cellText = `<strong>${dispList.join(', ')}</strong>`;
+          cellText = `<strong>${dispList.join('<br>')}</strong>`;
           cellBg = '#ffffff';
         } else if (isSelf) {
           cellText = '<span style="color:#0f172a; font-weight:800;">자율 학습</span>';
@@ -4805,15 +4808,22 @@ function renderTimetableOutput() {
     }
   }
 
+  // 학급 열 최소 너비('영어전용실 : 1번, 3번, 5번~6번, 9번' 1행 수용) 및 1페이지 인쇄 자동 배율 계산
+  const classColMinW = 210;
+  const estTotalW = 115 + 110 + classCols.length * classColMinW;
+  const estRowH = Math.max(46, maxSubjsPerCell * 20 + 18);
+  const estTotalH = 54 + 68 + gen.days.length * gen.maxPeriod * estRowH;
+  const printZoom = Math.max(0.42, Math.min(1, 1045 / estTotalW, 710 / estTotalH)).toFixed(3);
+
   document.getElementById('outputTimetableArea').innerHTML = `
-    <div class="exam-tt-box">
+    <div class="exam-tt-box" style="--tt-print-zoom:${printZoom}; overflow-x:auto;">
       <h2 class="exam-tt-title">${title}</h2>
       <table class="tt-output">
         <thead>
           <tr>
-            <th class="col-day" style="width:120px; background:#FFFF00; color:#0f172a;">날짜</th>
-            <th class="col-period" style="width:115px; background:#FFFF00; color:#0f172a;">교시</th>
-            ${classCols.map(c => `<th style="background:#FFFF00; color:#0f172a; vertical-align:middle;"><div>${c.clsKey}</div>${c.headerHtmlLines?.length ? `<div style="text-align:left; font-weight:600; font-size:11px; color:#334155; line-height:1.35; margin-top:3px; padding-left:4px;">${c.headerHtmlLines.join('<br>')}</div>` : ''}</th>`).join('')}
+            <th class="col-day" style="width:115px; min-width:115px; background:#FFFF00; color:#0f172a;">날짜</th>
+            <th class="col-period" style="width:110px; min-width:110px; background:#FFFF00; color:#0f172a;">교시</th>
+            ${classCols.map(c => `<th style="min-width:${classColMinW}px; background:#FFFF00; color:#0f172a; vertical-align:middle;"><div>${c.clsKey}</div>${c.headerHtmlLines?.length ? `<div style="text-align:left; font-weight:600; font-size:11px; color:#334155; line-height:1.35; margin-top:3px; padding-left:4px; white-space:nowrap;">${c.headerHtmlLines.join('<br>')}</div>` : ''}</th>`).join('')}
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>
@@ -5269,13 +5279,15 @@ function exportTimetableExcel() {
         alignment: { horizontal: 'center', vertical: 'center', wrapText: true }
       };
 
+      let maxSubjsInRow = 1;
       classCols.forEach((col, cIdx) => {
         const colIdx = 2 + cIdx;
         const dispList = getClassSubjectsForSlot(gen, d, p, col);
+        if (dispList.length > maxSubjsInRow) maxSubjsInRow = dispList.length;
         const isSelf = state.selfStudy[`${d}|${p}|${col.grade}`];
 
         if (dispList.length > 0) {
-          row.push(dispList.join(', '));
+          row.push(dispList.join('\n'));
           cellStyles[`${curRow},${colIdx}`] = {
             font: { name: '맑은 고딕', sz: 10, bold: true, color: { rgb: '0F172A' } },
             fill: { fgColor: { rgb: 'FFFFFF' } },
@@ -5302,7 +5314,7 @@ function exportTimetableExcel() {
       });
 
       aoa.push(row);
-      rowHeights.push({ hpt: 42 });
+      rowHeights.push({ hpt: Math.max(42, maxSubjsInRow * 16 + 10) });
       curRow++;
     }
 
@@ -5315,7 +5327,7 @@ function exportTimetableExcel() {
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws['!merges'] = merges;
   ws['!rows'] = rowHeights;
-  ws['!cols'] = [{ wch: 15 }, { wch: 16 }, ...classCols.map(() => ({ wch: 25 }))];
+  ws['!cols'] = [{ wch: 15 }, { wch: 16 }, ...classCols.map(() => ({ wch: 36 }))];
   ws['!pageSetup'] = { orientation: 'landscape', paperSize: 9, fitToWidth: 1, fitToHeight: 1 };
 
   const lastRowIdx = curRow - 1;
