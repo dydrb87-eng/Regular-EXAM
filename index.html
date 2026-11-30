@@ -4852,26 +4852,23 @@ function getRoomStayMoveSummary(roomName, gen) {
     return '#0f172a';
   };
 
-  const formatHtml = (label, mapObj) => {
+  const formatHtml = (mapObj) => {
     const keys = Object.keys(mapObj).sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
     if (keys.length === 0) return '';
-    const grades = new Set(keys.map(k => Number(k.charAt(0))));
-    const itemsHtml = keys.map(clsKey => {
+    return keys.map(clsKey => {
       const nums = mapObj[clsKey];
       const gColor = getGradeTextColor(clsKey.charAt(0));
       return `<span style="color:${gColor};">${clsKey}: ${nums.length}명 (${formatSeatNumRanges(nums)})</span>`;
     }).join(', ');
-    const prefixColor = grades.size === 1 ? getGradeTextColor([...grades][0]) : '#334155';
-    return `<span style="color:${prefixColor};">${label}: </span>${itemsHtml}`;
   };
 
   const stayStr = formatMap(stayByCls);
   const moveStr = formatMap(moveByCls);
   return {
-    stayText: stayStr ? `잔류: ${stayStr}` : '',
-    moveText: moveStr ? `이동: ${moveStr}` : '',
-    stayHtml: formatHtml('잔류', stayByCls),
-    moveHtml: formatHtml('이동', moveByCls)
+    stayText: stayStr,
+    moveText: moveStr,
+    stayHtml: formatHtml(stayByCls),
+    moveHtml: formatHtml(moveByCls)
   };
 }
 
