@@ -4684,9 +4684,75 @@ function selectOutputDay(d) {
   renderSeatmapOutput();
 }
 
+function getTimetableClassColumns(gen) {
+  const activeGrades = new Set(
+    [1, 2, 3].filter(g => Object.values(state.subjectsMap).some(s => s.grade === g && state.subjectSettings[`${g}|${s.subject}`]?.isExam))
+  );
+  const clsKeys = Object.keys(state.classConfigs)
+    .filter(ck => activeGrades.has(Number(ck.charAt(0))))
+    .sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
+
+  // 학급 설정이 없는 경우 학년 단위로 폴백
+  if (clsKeys.length === 0) {
+    return [...activeGrades].sort().map(g => ({
+      clsKey: `${g}학년`,
+      grade: g,
+      headerSub: ''
+    }));
+  }
+
+  return clsKeys.map(clsKey => {
+    const grade = Number(clsKey.charAt(0));
+    const cfg = state.classConfigs[clsKey];
+    const stayNums = [];
+    const moveNums = [];
+
+    if (cfg && gen?.seatMap) {
+      for (const [seatKey, stu] of Object.entries(gen.seatMap)) {
+        if (!stu || `${stu.grade}학년 ${stu.cls}반` !== clsKey) continue;
+        const roomName = seatKey.split('|')[0];
+        if (roomName === cfg.stayRoom) stayNums.push(stu.num);
+        else if (roomName === cfg.moveRoom) moveNums.push(stu.num);
+      }
+    }
+
+    const parts = [];
+    if (stayNums.length > 0 && cfg?.stayRoom) {
+      parts.push(`${formatSeatNumRanges(stayNums)} : ${cfg.stayRoom}`);
+    }
+    if (moveNums.length > 0 && cfg?.moveRoom) {
+      parts.push(`${formatSeatNumRanges(moveNums)} : ${cfg.moveRoom}`);
+    }
+    return {
+      clsKey,
+      grade,
+      headerSub: parts.length > 0 ? `(${parts.join(' / ')})` : ''
+    };
+  });
+}
+
+function getClassSubjectsForSlot(gen, day, period, clsCol) {
+  const g = clsCol.grade;
+  const rawList = (gen.dayTT[`${day}|${g}|${period}`] || []).filter(s => state.subjectSettings[`${g}|${s}`]?.isExam !== false);
+  const stus = state.classStudents[clsCol.clsKey];
+  if (!stus || stus.length === 0) {
+    return getUniqueDisplaySubjects(rawList, g);
+  }
+  const clsSids = new Set(stus.map(s => s.sid));
+  const filtered = rawList.filter(s => {
+    const subjSids = state.subjectsMap[`${g}|${s}`]?.students;
+    if (!subjSids) return false;
+    for (const sid of clsSids) {
+      if (subjSids.has(sid)) return true;
+    }
+    return false;
+  });
+  return getUniqueDisplaySubjects(filtered, g);
+}
+
 function renderTimetableOutput() {
   const gen = state.generated;
-  const grades = [1, 2, 3].filter(g => Object.values(state.subjectsMap).some(s => s.grade === g && state.subjectSettings[`${g}|${s.subject}`]?.isExam));
+  const classCols = getTimetableClassColumns(gen);
   const title = `${state.year}학년도 ${state.semester}학기 ${state.examRound} 정기시험 시간표`;
 
   let rowsHtml = '';
@@ -4699,10 +4765,9 @@ function renderTimetableOutput() {
         rowsHtml += `<td class="col-day" rowspan="${gen.maxPeriod}" style="font-weight:800; background:#ffffff; color:#0f172a;">${d}${dateTxt}</td>`;
       }
       rowsHtml += `<td class="col-period" style="font-weight:700; background:#ffffff; color:#0f172a;">${p}교시<br><small style="font-weight:500; color:#475569;">(${timeRange})</small></td>`;
-      for (const g of grades) {
-        const rawList = (gen.dayTT[`${d}|${g}|${p}`] || []).filter(s => state.subjectSettings[`${g}|${s}`]?.isExam !== false);
-        const dispList = getUniqueDisplaySubjects(rawList, g);
-        const isSelf = state.selfStudy[`${d}|${p}|${g}`];
+      for (const col of classCols) {
+        const dispList = getClassSubjectsForSlot(gen, d, p, col);
+        const isSelf = state.selfStudy[`${d}|${p}|${col.grade}`];
         let cellText = '<span style="color:#94a3b8;">-</span>';
         let cellBg = '#ffffff';
         if (dispList.length > 0) {
@@ -4724,9 +4789,9 @@ function renderTimetableOutput() {
       <table class="tt-output">
         <thead>
           <tr>
-            <th class="col-day" style="width:140px; background:#FFFF00; color:#0f172a;">날짜</th>
-            <th class="col-period" style="width:130px; background:#FFFF00; color:#0f172a;">교시</th>
-            ${grades.map(g => `<th style="background:#FFFF00; color:#0f172a;">${g}학년</th>`).join('')}
+            <th class="col-day" style="width:120px; background:#FFFF00; color:#0f172a;">날짜</th>
+            <th class="col-period" style="width:115px; background:#FFFF00; color:#0f172a;">교시</th>
+            ${classCols.map(c => `<th style="background:#FFFF00; color:#0f172a;">${c.clsKey}${c.headerSub ? `<br><small style="font-weight:600; font-size:11px; color:#334155;">${c.headerSub}</small>` : ''}</th>`).join('')}
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>
@@ -5098,10 +5163,10 @@ function toggleHighlight(day, period, subj, checked) {
 function exportTimetableExcel() {
   if (!state.generated || typeof XLSX === 'undefined') return;
   const gen = state.generated;
-  const grades = [1, 2, 3].filter(g => Object.values(state.subjectsMap).some(s => s.grade === g && state.subjectSettings[`${g}|${s.subject}`]?.isExam));
+  const classCols = getTimetableClassColumns(gen);
   const title = `${state.year}학년도 ${state.semester}학기 ${state.examRound} 정기시험 시간표`;
 
-  const totalCols = 2 + grades.length;
+  const totalCols = 2 + classCols.length;
   const lastColIdx = totalCols - 1;
 
   const tableBorder = {
@@ -5120,9 +5185,9 @@ function exportTimetableExcel() {
   merges.push({ s: { r: 0, c: 0 }, e: { r: 0, c: lastColIdx } });
   rowHeights.push({ hpt: 34 });
 
-  // Row 1: 헤더 (날짜, 교시, 학년별) - 날짜를 포함한 행에 샛노란색 적용
-  aoa.push(['날짜', '교시', ...grades.map(g => `${g}학년`)]);
-  rowHeights.push({ hpt: 28 });
+  // Row 1: 헤더 (날짜, 교시, 학급별 + 잔류/이동 교실) - 샛노란색 적용
+  aoa.push(['날짜', '교시', ...classCols.map(c => c.headerSub ? `${c.clsKey}\n${c.headerSub}` : c.clsKey)]);
+  rowHeights.push({ hpt: 38 });
 
   const cellStyles = {}; // `${r},${c}` -> styleObj
 
@@ -5137,10 +5202,10 @@ function exportTimetableExcel() {
   // Row 1 헤더 스타일 (날짜 포함 행: 샛노란색 + 굵은 테두리)
   for (let c = 0; c <= lastColIdx; c++) {
     cellStyles[`1,${c}`] = {
-      font: { name: '맑은 고딕', sz: 11, bold: true, color: { rgb: '0F172A' } },
+      font: { name: '맑은 고딕', sz: c >= 2 ? 10 : 11, bold: true, color: { rgb: '0F172A' } },
       fill: { fgColor: { rgb: 'FFFF00' } },
       border: tableBorder,
-      alignment: { horizontal: 'center', vertical: 'center' }
+      alignment: { horizontal: 'center', vertical: 'center', wrapText: true }
     };
   }
 
@@ -5170,16 +5235,15 @@ function exportTimetableExcel() {
         alignment: { horizontal: 'center', vertical: 'center', wrapText: true }
       };
 
-      grades.forEach((g, gIdx) => {
-        const colIdx = 2 + gIdx;
-        const rawList = (gen.dayTT[`${d}|${g}|${p}`] || []).filter(s => state.subjectSettings[`${g}|${s}`]?.isExam !== false);
-        const dispList = getUniqueDisplaySubjects(rawList, g);
-        const isSelf = state.selfStudy[`${d}|${p}|${g}`];
+      classCols.forEach((col, cIdx) => {
+        const colIdx = 2 + cIdx;
+        const dispList = getClassSubjectsForSlot(gen, d, p, col);
+        const isSelf = state.selfStudy[`${d}|${p}|${col.grade}`];
 
         if (dispList.length > 0) {
           row.push(dispList.join(', '));
           cellStyles[`${curRow},${colIdx}`] = {
-            font: { name: '맑은 고딕', sz: 10.5, bold: true, color: { rgb: '0F172A' } },
+            font: { name: '맑은 고딕', sz: 10, bold: true, color: { rgb: '0F172A' } },
             fill: { fgColor: { rgb: 'FFFFFF' } },
             border: tableBorder,
             alignment: { horizontal: 'center', vertical: 'center', wrapText: true }
@@ -5187,7 +5251,7 @@ function exportTimetableExcel() {
         } else if (isSelf) {
           row.push('자율 학습');
           cellStyles[`${curRow},${colIdx}`] = {
-            font: { name: '맑은 고딕', sz: 10.5, bold: true, color: { rgb: '0F172A' } },
+            font: { name: '맑은 고딕', sz: 10, bold: true, color: { rgb: '0F172A' } },
             fill: { fgColor: { rgb: 'B8C2CC' } }, // 자율 학습 회색 음영만 유지
             border: tableBorder,
             alignment: { horizontal: 'center', vertical: 'center' }
@@ -5217,7 +5281,8 @@ function exportTimetableExcel() {
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws['!merges'] = merges;
   ws['!rows'] = rowHeights;
-  ws['!cols'] = [{ wch: 16 }, { wch: 18 }, ...grades.map(() => ({ wch: 28 }))];
+  ws['!cols'] = [{ wch: 15 }, { wch: 16 }, ...classCols.map(() => ({ wch: 25 }))];
+  ws['!pageSetup'] = { orientation: 'landscape', paperSize: 9, fitToWidth: 1, fitToHeight: 1 };
 
   const lastRowIdx = curRow - 1;
   const thinSide = { style: 'thin', color: { rgb: '94A3B8' } };
