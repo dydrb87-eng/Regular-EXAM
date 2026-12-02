@@ -1796,51 +1796,24 @@
   </div>
 </div>
 
-<!-- 비출제(항상 X) 과목 자동 제외 및 교과군 분류 설정 모달 -->
+<!-- 교과군별 출제/미출제(X) 설정 모달 -->
 <div id="modalNonExamRules" class="modal-backdrop" style="display:none;">
   <div class="modal-card" style="max-width:740px; max-height:88vh; display:flex; flex-direction:column;">
     <div class="modal-header">
-      <h3 style="margin:0; font-size:16px; font-weight:800;">등록 과목 교과군 분류 현황 &amp; 미출제(X) 설정</h3>
+      <h3 style="margin:0; font-size:16px; font-weight:800;">교과군별 과목 분류 및 미출제(X) 일괄 설정</h3>
       <button type="button" class="modal-close" onclick="closeNonExamRulesModal()">×</button>
     </div>
     <div class="modal-body" style="overflow-y:auto;">
-      <div style="margin-bottom:14px;">
-        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
-          <strong style="font-size:13.5px; color:#0f172a;">📚 등록된 과목의 교과군 분류 정리</strong>
-          <span id="registeredGroupSummaryBadge" style="font-size:11.5px; font-weight:700; color:#1e40af; background:#eff6ff; padding:2px 8px; border-radius:999px; border:1px solid #bfdbfe;">총 0개 과목</span>
-        </div>
-        <div id="registeredSubjectGroupsView" style="border:1px solid var(--border); border-radius:8px; background:#f8fafc; padding:10px; max-height:320px; overflow-y:auto;"></div>
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
+        <span style="font-size:12.5px; color:var(--text-muted);">
+          왼쪽 <strong>교과군을 체크</strong>하면 해당 교과군에 속한 모든 과목이 <strong>X(미출제)</strong>로 일괄 변경됩니다.
+        </span>
+        <span id="registeredGroupSummaryBadge" style="font-size:11.5px; font-weight:700; color:#1e40af; background:#eff6ff; padding:2px 8px; border-radius:999px; border:1px solid #bfdbfe;">총 0개 과목</span>
       </div>
-
-      <details style="border:1px solid var(--border); border-radius:8px; padding:10px 12px; background:#fff;">
-        <summary style="cursor:pointer; font-size:13px; font-weight:700; color:#334155; user-select:none;">
-          ⚙️ 미출제(항상 X) 과목 자동 제외 규칙 편집
-        </summary>
-        <div style="margin-top:10px;">
-          <div style="font-size:12px; color:var(--text-muted); margin-bottom:10px; line-height:1.45;">
-            1단계에서 수강생 명단을 업로드할 때 아래 목록에 해당하는 과목은 자동으로 <strong>X (미출제)</strong>로 처리됩니다. (쉼표 <code>,</code>로 구분)
-          </div>
-          <div class="form-group" style="margin-bottom:10px;">
-            <label for="inpNonExamPE">체육 (과목명 일치 시 자동 X)</label>
-            <textarea id="inpNonExamPE" rows="2" style="width:100%; font-size:12px; line-height:1.45; resize:vertical;"></textarea>
-          </div>
-          <div class="form-group" style="margin-bottom:10px;">
-            <label for="inpNonExamArt">예술 (해당 단어를 포함하는 경우 자동 X)</label>
-            <input type="text" id="inpNonExamArt" style="width:100%; font-size:12px;" />
-          </div>
-          <div class="form-group" style="margin-bottom:4px;">
-            <label for="inpNonExamLiberal">교양 (과목명 일치 시 자동 X)</label>
-            <textarea id="inpNonExamLiberal" rows="2" style="width:100%; font-size:12px; line-height:1.45; resize:vertical;"></textarea>
-          </div>
-        </div>
-      </details>
+      <div id="registeredSubjectGroupsView" style="border:1px solid var(--border); border-radius:8px; background:#f8fafc; padding:10px; max-height:460px; overflow-y:auto;"></div>
     </div>
-    <div class="modal-footer" style="justify-content:space-between;">
-      <button type="button" class="btn btn-outline btn-sm" onclick="resetNonExamRules()">기본값 복원</button>
-      <div style="display:flex; gap:8px;">
-        <button type="button" class="btn btn-outline" onclick="closeNonExamRulesModal()">닫기</button>
-        <button type="button" class="btn btn-primary" onclick="saveNonExamRules()">규칙 저장 및 적용</button>
-      </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-primary" onclick="closeNonExamRulesModal()">닫기</button>
     </div>
   </div>
 </div>
@@ -2907,12 +2880,34 @@ function getNonExamRules() {
   };
 }
 
+const NON_EXAM_GROUPS_STORAGE_KEY = 'regular_exam_non_exam_groups_v1';
+function getNonExamGroups() {
+  try {
+    const raw = localStorage.getItem(NON_EXAM_GROUPS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {}
+  return ['체육', '예술'];
+}
+
+function saveNonExamGroups(groups) {
+  try {
+    localStorage.setItem(NON_EXAM_GROUPS_STORAGE_KEY, JSON.stringify([...new Set(groups)]));
+  } catch (e) {}
+}
+
 function isPhysicalOrArt(curriculum, subjName) {
   const rules = getNonExamRules();
   const baseName = String(subjName || '').replace(/\s*\(\d+반\)$/, '').trim();
   const norm = (str) => String(str || '').replace(/\s+/g, '').trim();
   const normBase = norm(baseName);
   if (!normBase) return false;
+
+  const found = typeof lookupSubjectGroupInfo === 'function' ? lookupSubjectGroupInfo(baseName) : null;
+  const nonExamGroups = getNonExamGroups();
+  if (found && nonExamGroups.includes(found.group)) return true;
 
   if (rules.pe.some(item => norm(item) === normBase)) return true;
   if (rules.artKeywords.some(kw => kw && baseName.includes(kw.trim()))) return true;
@@ -3073,15 +3068,17 @@ function renderRegisteredSubjectGroups() {
     return a.localeCompare(b, 'ko');
   });
 
-  viewEl.innerHTML = groupKeys.map(grp => {
+  const rowsHtml = groupKeys.map(grp => {
     const items = grouped[grp].sort((a, b) => (a.grade - b.grade) || a.subject.localeCompare(b.subject, 'ko'));
+    const allX = items.length > 0 && items.every(it => !it.isExam);
+    const escGrp = grp.replace(/'/g, "\\'");
     const chipsHtml = items.map(it => {
       const oxBadge = it.isExam
         ? `<span style="background:#dcfce7; color:#15803d; padding:1px 5px; border-radius:4px; font-size:10.5px; font-weight:800;">O</span>`
         : `<span style="background:#fee2e2; color:#b91c1c; padding:1px 5px; border-radius:4px; font-size:10.5px; font-weight:800;">X</span>`;
       const typeTxt = it.type ? ` · ${it.type}` : '';
       return `
-        <span title="${grp}${typeTxt}" style="display:inline-flex; align-items:center; gap:5px; padding:4px 8px; border-radius:6px; background:#fff; border:1px solid #cbd5e1; font-size:12px; font-weight:600; color:#0f172a;">
+        <span title="${grp}${typeTxt}" style="display:inline-flex; align-items:center; gap:5px; padding:4px 8px; border-radius:6px; background:${it.isExam ? '#fff' : '#fef2f2'}; border:1px solid ${it.isExam ? '#cbd5e1' : '#fca5a5'}; font-size:12px; font-weight:600; color:#0f172a;">
           <span style="font-size:10.5px; font-weight:800; color:#475569;">[${it.grade}학년]</span>
           <span>${it.subject}</span>
           ${it.type ? `<span style="font-size:10.5px; color:#64748b; font-weight:500;">(${it.type})</span>` : ''}
@@ -3090,60 +3087,74 @@ function renderRegisteredSubjectGroups() {
     }).join('');
 
     return `
-      <div style="margin-bottom:10px; padding:8px 10px; background:#fff; border:1px solid #e2e8f0; border-radius:8px;">
-        <div style="display:flex; align-items:center; gap:6px; margin-bottom:6px;">
-          <strong style="font-size:13px; color:#1e40af;">${grp}</strong>
-          <span style="font-size:11px; font-weight:700; color:#475569; background:#f1f5f9; padding:1px 7px; border-radius:999px;">${items.length}개</span>
-        </div>
-        <div style="display:flex; flex-wrap:wrap; gap:6px;">${chipsHtml}</div>
-      </div>`;
+      <tr>
+        <td style="width:190px; text-align:center; vertical-align:middle; background:${allX ? '#fee2e2' : '#f8fafc'}; font-weight:700; padding:8px; transition:background 0.15s;">
+          <label style="display:inline-flex; align-items:center; justify-content:center; gap:6px; cursor:pointer; user-select:none;">
+            <input type="checkbox" ${allX ? 'checked' : ''} onchange="toggleGroupAllX('${escGrp}', this.checked)" style="cursor:pointer; width:15px; height:15px; accent-color:#dc2626;" />
+            <span style="color:${allX ? '#b91c1c' : '#1e40af'}; font-size:12.5px; word-break:keep-all;">${grp}</span>
+          </label>
+          <div style="font-size:11px; color:${allX ? '#b91c1c' : '#64748b'}; font-weight:600; margin-top:2px;">(${items.length}개${allX ? ' · 전체 X' : ''})</div>
+        </td>
+        <td style="text-align:left; vertical-align:middle; padding:8px;">
+          <div style="display:flex; flex-wrap:wrap; gap:5px;">${chipsHtml}</div>
+        </td>
+      </tr>`;
   }).join('');
+
+  viewEl.innerHTML = `
+    <table class="data-table" style="width:100%; border-collapse:collapse; background:#fff; margin:0;">
+      <thead>
+        <tr>
+          <th style="width:190px; text-align:center;">교과군 (선택 시 전체 X)</th>
+          <th style="text-align:left; padding-left:10px;">과목명</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+  `;
+}
+
+function toggleGroupAllX(grp, makeX) {
+  let changed = 0;
+  for (const [sKey, info] of Object.entries(state.subjectsMap || {})) {
+    const base = info.baseSubject || info.subject;
+    const found = lookupSubjectGroupInfo(base);
+    const itemGrp = found ? found.group : '기타(목록 외)';
+    if (itemGrp === grp) {
+      if (!state.subjectSettings[sKey]) state.subjectSettings[sKey] = { isExam: !makeX, day: null, period: null };
+      state.subjectSettings[sKey].isExam = !makeX;
+      if (makeX) {
+        state.subjectSettings[sKey].day = null;
+        state.subjectSettings[sKey].period = null;
+      }
+      changed++;
+    }
+  }
+  const curGroups = getNonExamGroups();
+  if (makeX) {
+    if (!curGroups.includes(grp)) curGroups.push(grp);
+    saveNonExamGroups(curGroups);
+  } else {
+    saveNonExamGroups(curGroups.filter(g => g !== grp));
+  }
+  if (!state.hasManualTimetableEdit) state.needsAutoBatchOnStep3 = true;
+  saveToStorage();
+  renderRegisteredSubjectGroups();
+  renderSubjectsOX();
+  renderCoPlaceTable();
+  renderTimetableEditor();
+  if (typeof showToast === 'function') {
+    showToast(`${grp} 과목 ${changed}개를 모두 ${makeX ? 'X(미출제)' : 'O(출제)'}로 변경했습니다.`, 600);
+  }
 }
 
 function openNonExamRulesModal() {
-  const rules = getNonExamRules();
-  document.getElementById('inpNonExamPE').value = rules.pe.join(', ');
-  document.getElementById('inpNonExamArt').value = rules.artKeywords.join(', ');
-  document.getElementById('inpNonExamLiberal').value = rules.liberal.join(', ');
   renderRegisteredSubjectGroups();
   document.getElementById('modalNonExamRules').style.display = 'flex';
 }
 
 function closeNonExamRulesModal() {
   document.getElementById('modalNonExamRules').style.display = 'none';
-}
-
-function resetNonExamRules() {
-  document.getElementById('inpNonExamPE').value = DEFAULT_NON_EXAM_RULES.pe.join(', ');
-  document.getElementById('inpNonExamArt').value = DEFAULT_NON_EXAM_RULES.artKeywords.join(', ');
-  document.getElementById('inpNonExamLiberal').value = DEFAULT_NON_EXAM_RULES.liberal.join(', ');
-}
-
-function saveNonExamRules() {
-  const parseList = (str) => String(str || '').split(',').map(s => s.trim()).filter(Boolean);
-  const newRules = {
-    pe: parseList(document.getElementById('inpNonExamPE').value),
-    artKeywords: parseList(document.getElementById('inpNonExamArt').value),
-    liberal: parseList(document.getElementById('inpNonExamLiberal').value)
-  };
-  try {
-    localStorage.setItem(NON_EXAM_RULES_STORAGE_KEY, JSON.stringify(newRules));
-  } catch (e) {}
-
-  for (const [sKey, info] of Object.entries(state.subjectsMap)) {
-    if (isPhysicalOrArt(info.curriculum, info.subject)) {
-      if (!state.subjectSettings[sKey]) state.subjectSettings[sKey] = { isExam: false, day: null, period: null };
-      state.subjectSettings[sKey].isExam = false;
-      state.subjectSettings[sKey].day = null;
-      state.subjectSettings[sKey].period = null;
-    }
-  }
-  saveToStorage();
-  renderSubjectsOX();
-  renderCoPlaceTable();
-  renderTimetableEditor();
-  closeNonExamRulesModal();
-  if (typeof showToast === 'function') showToast('비출제 과목 설정 저장 및 적용 완료', 600);
 }
 
 // 공통·지정과목 형제 카드 동시 조회 (반별 분할된 과목 카드 함께 이동)
