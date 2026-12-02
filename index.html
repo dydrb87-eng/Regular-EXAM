@@ -1091,6 +1091,15 @@
       margin-left: 4px;
     }
 
+    .proctor-print-val { display: none; }
+    select.proctor-select {
+      text-align: center;
+      text-align-last: center;
+    }
+    select.proctor-select option {
+      text-align: center;
+    }
+
     /* Print Styles */
     @page {
       size: A4 landscape;
@@ -1106,6 +1115,8 @@
       .proctor-print-box { box-shadow: none !important; border: none !important; padding: 0 !important; zoom: var(--proctor-print-zoom, 1); overflow: visible !important; }
       .proctor-print-box .table-wrap { overflow: visible !important; }
       .proctor-print-box table { page-break-inside: avoid; break-inside: avoid; }
+      .proctor-select { display: none !important; }
+      .proctor-print-val { display: inline-block !important; font-weight: 700; color: #0f172a; font-size: 11px; text-align: center; }
       .card { box-shadow: none !important; border: none !important; padding: 0 !important; margin: 0 !important; }
       .room-sheet {
         box-shadow: none;
@@ -1578,7 +1589,15 @@
       <div class="card proctor-print-box" id="proctorPrintCard">
         <div class="card-header no-print">
           <h2 class="card-title">2. 교실별 감독 시간표</h2>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:700; color:var(--text-muted);">
+              <span>표기:</span>
+              <select id="selProctorDisplayMode" style="padding:4px 8px; font-size:12px;" onchange="setProctorDisplayMode(this.value)">
+                <option value="both">모두 표기</option>
+                <option value="name">교사명 표기</option>
+                <option value="num">번호 표기</option>
+              </select>
+            </label>
             <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">🖨️ 인쇄 / PDF 저장</button>
             <button type="button" class="btn btn-primary btn-sm" onclick="autoAssignProctors()">✨ 자동 감독 배정</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="clearProctorAssignments()">배정 초기화</button>
@@ -1825,6 +1844,7 @@ const state = {
   proctors: [],
   proctorConfig: { twoThreshold: 20, oneThreshold: 1 },
   proctorAssignments: {},
+  proctorDisplayMode: 'both',
   activeProctorDay: ''
 };
 
@@ -1860,7 +1880,8 @@ function createDefaultSession(id = 'session_1', title = '2026학년도 1학기 1
     hasManualTimetableEdit: false,
     proctors: [],
     proctorConfig: { twoThreshold: 20, oneThreshold: 1 },
-    proctorAssignments: {}
+    proctorAssignments: {},
+    proctorDisplayMode: 'both'
   };
 }
 
@@ -1894,6 +1915,7 @@ function syncCurrentStateToActiveSession() {
   sess.proctors = state.proctors;
   sess.proctorConfig = state.proctorConfig;
   sess.proctorAssignments = state.proctorAssignments;
+  sess.proctorDisplayMode = state.proctorDisplayMode;
 }
 
 function loadSession(targetId) {
@@ -1955,6 +1977,7 @@ function loadSession(targetId) {
   state.proctors = sess.proctors || [];
   state.proctorConfig = sess.proctorConfig || { twoThreshold: 20, oneThreshold: 1 };
   state.proctorAssignments = sess.proctorAssignments || {};
+  state.proctorDisplayMode = sess.proctorDisplayMode || 'both';
 
   document.getElementById('inpYear').value = state.year;
   document.getElementById('inpSemester').value = state.semester;
@@ -6499,6 +6522,14 @@ function renderProctorTimetable() {
     return rm.grades.map(g => `<th style="font-size:11.5px; background:#dcfce7; min-width:110px;">${g}학년</th>`).join('');
   }).join('');
 
+  const dispMode = state.proctorDisplayMode || 'both';
+  const formatProctorLabel = (pr) => {
+    if (!pr) return '';
+    if (dispMode === 'name') return pr.name;
+    if (dispMode === 'num') return String(pr.num);
+    return `${pr.num}. ${pr.name}`;
+  };
+
   const buildProctorSelect = (day, period, targetKey, slotIdx, selectedId, usedInPeriodSet) => {
     const escTarget = targetKey.replace(/'/g, "\\'");
     const isCorridor = targetKey === '__CORRIDOR__';
@@ -6509,12 +6540,17 @@ function renderProctorTimetable() {
       const isUnavail = !!pr.unavailable?.[`${day}|${period}`];
       const isDup = !!(selectedId !== pr.id && usedInPeriodSet.has(pr.id));
       const tag = isUnavail ? ' [불가]' : (isDup ? ' [중복]' : '');
-      return `<option value="${pr.id}" ${selectedId === pr.id ? 'selected' : ''}>${pr.num}. ${pr.name}${tag}</option>`;
+      return `<option value="${pr.id}" ${selectedId === pr.id ? 'selected' : ''}>${formatProctorLabel(pr)}${tag}</option>`;
     })).join('');
     const isSelectedActive = selectedId && selectedId !== '__NONE__';
+    const selectedProc = isSelectedActive ? proctors.find(pr => pr.id === selectedId) : null;
+    const printText = selectedId === '__NONE__'
+      ? '없음'
+      : (selectedProc ? formatProctorLabel(selectedProc) : '-');
     return `
-      <select style="width:100%; font-size:11px; padding:2px 4px; ${isSelectedActive ? 'font-weight:700; border-color:var(--primary); background:#eff6ff;' : ''}"
+      <select class="proctor-select" style="width:100%; font-size:11px; padding:2px 4px; ${isSelectedActive ? 'font-weight:700; border-color:var(--primary); background:#eff6ff;' : ''}"
         onchange="setProctorAssignment('${day}', ${period}, '${escTarget}', ${slotIdx}, this.value)">${opts}</select>
+      <span class="proctor-print-val">${printText}</span>
     `;
   };
 
@@ -6576,8 +6612,8 @@ function renderProctorTimetable() {
           proctorCellsHtml += `
             <td colspan="${span}" style="background:#f8fafc; padding:4px 5px;">
               <div style="display:flex; flex-direction:column; gap:2px;">
-                <div style="font-size:10px; color:var(--text-muted); font-weight:700;">응시 ${sData.total}명 · 감독 ${sData.reqCount}명</div>
-                <div style="display:flex; gap:3px;">${selects.join('')}</div>
+                <div style="font-size:10px; color:var(--text-muted); font-weight:700;">응시 ${sData.total}명</div>
+                <div style="display:flex; gap:3px; justify-content:center; align-items:center;">${selects.join('')}</div>
               </div>
             </td>
           `;
@@ -6627,11 +6663,19 @@ function renderProctorTimetable() {
   `;
 }
 
+function setProctorDisplayMode(mode) {
+  state.proctorDisplayMode = mode || 'both';
+  saveToStorage();
+  renderProctorTimetable();
+}
+
 function renderStep6ProctorAll() {
   const twoEl = document.getElementById('inpProctorTwoMin');
   const oneEl = document.getElementById('inpProctorOneMin');
+  const modeEl = document.getElementById('selProctorDisplayMode');
   if (twoEl) twoEl.value = state.proctorConfig?.twoThreshold ?? 20;
   if (oneEl) oneEl.value = state.proctorConfig?.oneThreshold ?? 1;
+  if (modeEl) modeEl.value = state.proctorDisplayMode || 'both';
   renderProctorListTable();
   renderProctorTimetable();
 }
