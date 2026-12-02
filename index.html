@@ -1099,6 +1099,28 @@
     select.proctor-select option {
       text-align: center;
     }
+    select.proctor-select.is-dim,
+    .proctor-print-val.is-dim {
+      opacity: 0.35;
+    }
+    select.proctor-select.is-match {
+      background: #fde047 !important;
+      color: #0f172a !important;
+      border: 2px solid #dc2626 !important;
+      font-weight: 800 !important;
+      opacity: 1;
+    }
+    .proctor-print-val.is-match {
+      background: #fde047;
+      color: #0f172a;
+      outline: 2px solid #dc2626;
+      font-weight: 800;
+      padding: 1px 4px;
+      border-radius: 4px;
+      opacity: 1;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
     #tblProctorTimetable {
       border: 2px solid #000000;
       border-collapse: collapse;
@@ -1645,7 +1667,12 @@
           </div>
         </div>
 
-        <h2 id="proctorPrintTitle" class="exam-tt-title" style="margin:18px 0 14px;"></h2>
+        <h2 id="proctorPrintTitle" class="exam-tt-title" style="margin:18px 0 10px;"></h2>
+        <div class="no-print" style="display:flex; justify-content:flex-end; align-items:center; gap:8px; margin-bottom:10px;">
+          <span id="proctorSearchMatchBadge" style="display:none; font-size:12px; font-weight:700; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; padding:4px 10px; border-radius:999px;"></span>
+          <input type="text" id="inpProctorTimetableSearch" placeholder="감독 교사명(또는 번호) 검색..." style="width:220px; padding:6px 10px; font-size:12.5px;" oninput="filterProctorTimetable(this.value)" />
+          <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('inpProctorTimetableSearch').value=''; filterProctorTimetable('');">초기화</button>
+        </div>
         <div id="proctorTimetableWrap" class="table-wrap"></div>
       </div>
     </div>
@@ -6624,7 +6651,7 @@ function renderProctorTimetable() {
       ? `data-name="${escAttr(selectedProc.name)}" data-num="${escAttr(selectedProc.num)}"`
       : 'data-name="" data-num=""';
     return `
-      <select class="proctor-select" style="width:100%; font-size:11px; padding:2px 4px; ${isSelectedActive ? 'font-weight:700; border-color:var(--primary); background:#eff6ff;' : ''}"
+      <select class="proctor-select" ${dataAttrs} style="width:100%; font-size:11px; padding:2px 4px; ${isSelectedActive ? 'font-weight:700; border-color:var(--primary); background:#eff6ff;' : ''}"
         onchange="setProctorAssignment('${day}', ${period}, '${escTarget}', ${slotIdx}, this.value)">${opts}</select>
       <span class="proctor-print-val" ${dataAttrs}>${printText}</span>
     `;
@@ -6738,6 +6765,47 @@ function renderProctorTimetable() {
       <tbody>${bodyHtml}</tbody>
     </table>
   `;
+  filterProctorTimetable();
+}
+
+function filterProctorTimetable(query) {
+  const inputEl = document.getElementById('inpProctorTimetableSearch');
+  const q = String(query !== undefined ? query : (inputEl ? inputEl.value : '')).trim().toLowerCase();
+  const wrap = document.getElementById('proctorTimetableWrap');
+  const badge = document.getElementById('proctorSearchMatchBadge');
+  if (!wrap) return;
+
+  const selects = wrap.querySelectorAll('select.proctor-select');
+  const printVals = wrap.querySelectorAll('.proctor-print-val');
+
+  if (!q) {
+    selects.forEach(el => el.classList.remove('is-match', 'is-dim'));
+    printVals.forEach(el => el.classList.remove('is-match', 'is-dim'));
+    if (badge) badge.style.display = 'none';
+    return;
+  }
+
+  let matchCount = 0;
+  selects.forEach(el => {
+    const name = String(el.dataset.name || '').toLowerCase();
+    const num = String(el.dataset.num || '').toLowerCase();
+    const isHit = (name && name.includes(q)) || (num && num === q);
+    el.classList.toggle('is-match', isHit);
+    el.classList.toggle('is-dim', !isHit);
+    if (isHit) matchCount++;
+  });
+  printVals.forEach(el => {
+    const name = String(el.dataset.name || '').toLowerCase();
+    const num = String(el.dataset.num || '').toLowerCase();
+    const isHit = (name && name.includes(q)) || (num && num === q);
+    el.classList.toggle('is-match', isHit);
+    el.classList.toggle('is-dim', !isHit);
+  });
+
+  if (badge) {
+    badge.style.display = 'inline-block';
+    badge.textContent = `총 ${matchCount}회 배정`;
+  }
 }
 
 function setProctorDisplayMode(mode) {
