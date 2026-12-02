@@ -1101,7 +1101,11 @@
       .app-header, .exam-session-nav, .stepper-wrap, .no-print, .sub-tabs, .footer-nav { display: none !important; }
       .container { max-width: 100%; margin: 0; padding: 0; }
       .step-panel { display: none !important; }
-      #step5.active { display: block !important; }
+      #step5.active, #step6.active { display: block !important; }
+      .proctor-grid-wrap { display: block !important; }
+      .proctor-print-box { box-shadow: none !important; border: none !important; padding: 0 !important; zoom: var(--proctor-print-zoom, 1); overflow: visible !important; }
+      .proctor-print-box .table-wrap { overflow: visible !important; }
+      .proctor-print-box table { page-break-inside: avoid; break-inside: avoid; }
       .card { box-shadow: none !important; border: none !important; padding: 0 !important; margin: 0 !important; }
       .room-sheet {
         box-shadow: none;
@@ -1524,9 +1528,9 @@
 
   <!-- STEP 6: 감독 시간표 작성 -->
   <section id="step6" class="step-panel">
-    <div style="display:grid; grid-template-columns: 420px minmax(0, 1fr); gap:18px; align-items:start;">
+    <div class="proctor-grid-wrap" style="display:grid; grid-template-columns: 420px minmax(0, 1fr); gap:18px; align-items:start;">
       <!-- 1. 감독 목록 및 사전 설정 -->
-      <div class="card">
+      <div class="card no-print">
         <div class="card-header">
           <h2 class="card-title">1. 감독 목록 및 사전 설정</h2>
         </div>
@@ -1571,16 +1575,17 @@
       </div>
 
       <!-- 2. 교실별 감독 시간표 -->
-      <div class="card">
-        <div class="card-header">
+      <div class="card proctor-print-box" id="proctorPrintCard">
+        <div class="card-header no-print">
           <h2 class="card-title">2. 교실별 감독 시간표</h2>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">🖨️ 인쇄 / PDF 저장</button>
             <button type="button" class="btn btn-primary btn-sm" onclick="autoAssignProctors()">✨ 자동 감독 배정</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="clearProctorAssignments()">배정 초기화</button>
           </div>
         </div>
 
-        <div class="sub-tabs" id="proctorDayTabs" style="margin-bottom:12px;"></div>
+        <h2 id="proctorPrintTitle" class="exam-tt-title" style="margin:4px 0 12px;"></h2>
         <div id="proctorTimetableWrap" class="table-wrap"></div>
       </div>
     </div>
@@ -6254,7 +6259,7 @@ function getRoomProctorContext(gen) {
     const clsSummary = Object.keys(clsNums)
       .sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }))
       .map(ck => `${ck}: ${formatSeatNumRanges(clsNums[ck])}`)
-      .join(', ');
+      .join('<br>');
 
     const grades = [...gradesSet].sort((a, b) => a - b);
     const slotData = {}; // `${d}|${p}` -> { byGrade: { g -> [{ subj, count }] }, total: number, reqCount: number }
@@ -6458,145 +6463,160 @@ function clearProctorAssignments() {
 
 function renderProctorTimetable() {
   const gen = state.generated;
-  const tabsEl = document.getElementById('proctorDayTabs');
+  const titleEl = document.getElementById('proctorPrintTitle');
+  const cardEl = document.getElementById('proctorPrintCard');
   const wrapEl = document.getElementById('proctorTimetableWrap');
-  if (!tabsEl || !wrapEl) return;
+  if (!wrapEl) return;
+
+  if (titleEl) {
+    titleEl.textContent = `${state.year}학년도 ${state.semester}학기 ${state.examRound} 정기시험 감독 시간표`;
+  }
 
   if (!gen) {
-    tabsEl.innerHTML = '';
     wrapEl.innerHTML = `<div class="alert alert-warn">먼저 4단계에서 <strong>[시간표 및 좌석 배치표 작성하기]</strong>를 실행하면 교실별 응시 인원이 자동으로 반영됩니다.</div>`;
     return;
   }
 
   const days = getProctorDays();
-  if (!state.activeProctorDay || !days.includes(state.activeProctorDay)) {
-    state.activeProctorDay = days[0] || '';
-  }
-  const day = state.activeProctorDay;
-
-  tabsEl.innerHTML = days.map(d => {
-    const dateLabel = state.dayDates[d] ? ` (${state.dayDates[d]})` : '';
-    return `<button type="button" class="sub-tab ${d === day ? 'active' : ''}" onclick="selectProctorDay('${d}')">${d}${dateLabel}</button>`;
-  }).join('');
-
   const maxP = getProctorMaxPeriod();
   const roomCtxList = getRoomProctorContext(gen);
   const proctors = [...(state.proctors || [])].sort((a, b) => a.num - b.num);
 
-  // 헤더 1행 (교시 | 교실명 (n학년 n반: 번호~번호...) | 복도 감독)
+  // 헤더 1행 (일차 | 교시 | 교실명 (n학년 n반: 번호~번호...) | 복도 감독)
   // 헤더 2행 (교실별 학년 구분)
   const roomHeaderRow1 = roomCtxList.map(rm => {
     const span = Math.max(1, rm.grades.length);
     return `
-      <th colspan="${span}" style="min-width:${span * 130}px;">
+      <th colspan="${span}" style="min-width:${span * 115}px;">
         <div style="font-size:13px;">${rm.roomName}</div>
-        ${rm.clsSummary ? `<div style="font-size:10.5px; font-weight:600; color:#334155; white-space:normal; line-height:1.3; margin-top:2px;">(${rm.clsSummary})</div>` : ''}
+        ${rm.clsSummary ? `<div style="font-size:10.5px; font-weight:600; color:#334155; white-space:normal; line-height:1.35; margin-top:2px;">(${rm.clsSummary})</div>` : ''}
       </th>
     `;
   }).join('');
 
   const roomHeaderRow2 = roomCtxList.map(rm => {
     if (rm.grades.length === 0) return `<th style="font-size:11px; background:#dcfce7;">-</th>`;
-    return rm.grades.map(g => `<th style="font-size:11.5px; background:#dcfce7; min-width:120px;">${g}학년</th>`).join('');
+    return rm.grades.map(g => `<th style="font-size:11.5px; background:#dcfce7; min-width:110px;">${g}학년</th>`).join('');
   }).join('');
 
-  const buildProctorSelect = (period, targetKey, slotIdx, selectedId, usedInPeriodSet) => {
+  const buildProctorSelect = (day, period, targetKey, slotIdx, selectedId, usedInPeriodSet) => {
     const escTarget = targetKey.replace(/'/g, "\\'");
-    const opts = [`<option value="">(선택)</option>`].concat(proctors.map(pr => {
+    const isCorridor = targetKey === '__CORRIDOR__';
+    const baseOpts = isCorridor
+      ? [`<option value="">(선택)</option>`, `<option value="__NONE__" ${selectedId === '__NONE__' ? 'selected' : ''}>없음</option>`]
+      : [`<option value="">(선택)</option>`];
+    const opts = baseOpts.concat(proctors.map(pr => {
       const isUnavail = !!pr.unavailable?.[`${day}|${period}`];
       const isDup = !!(selectedId !== pr.id && usedInPeriodSet.has(pr.id));
       const tag = isUnavail ? ' [불가]' : (isDup ? ' [중복]' : '');
       return `<option value="${pr.id}" ${selectedId === pr.id ? 'selected' : ''}>${pr.num}. ${pr.name}${tag}</option>`;
     })).join('');
+    const isSelectedActive = selectedId && selectedId !== '__NONE__';
     return `
-      <select style="width:100%; font-size:11.5px; padding:3px 4px; ${selectedId ? 'font-weight:700; border-color:var(--primary); background:#eff6ff;' : ''}"
+      <select style="width:100%; font-size:11px; padding:2px 4px; ${isSelectedActive ? 'font-weight:700; border-color:var(--primary); background:#eff6ff;' : ''}"
         onchange="setProctorAssignment('${day}', ${period}, '${escTarget}', ${slotIdx}, this.value)">${opts}</select>
     `;
   };
 
   let bodyHtml = '';
-  for (let p = 1; p <= maxP; p++) {
-    // 해당 교시에 배정된 교사 집합(중복 표시용)
-    const usedInPeriod = new Set();
-    for (const [k, arr] of Object.entries(state.proctorAssignments || {})) {
-      if (k.startsWith(`${day}|${p}|`) && Array.isArray(arr)) {
-        arr.forEach(id => { if (id) usedInPeriod.add(id); });
+  for (const day of days) {
+    const dateTxt = state.dayDates[day] ? `<br><small style="font-weight:600; color:#334155;">(${state.dayDates[day]})</small>` : '';
+    for (let p = 1; p <= maxP; p++) {
+      // 해당 교시에 배정된 교사 집합(중복 표시용)
+      const usedInPeriod = new Set();
+      for (const [k, arr] of Object.entries(state.proctorAssignments || {})) {
+        if (k.startsWith(`${day}|${p}|`) && Array.isArray(arr)) {
+          arr.forEach(id => { if (id && id !== '__NONE__') usedInPeriod.add(id); });
+        }
       }
-    }
 
-    // 1) 과목명(응시 학생 수) 행
-    let subjCellsHtml = '';
-    for (const rm of roomCtxList) {
-      const sData = rm.slotData[`${day}|${p}`];
-      if (rm.grades.length === 0) {
-        subjCellsHtml += `<td style="color:#94a3b8;">-</td>`;
-      } else {
-        for (const g of rm.grades) {
-          const list = sData?.byGrade?.[g] || [];
-          if (list.length > 0) {
-            const lines = list.map(item => `${g}학년 ${item.subj} (<strong>${item.count}명</strong>)`).join('<br>');
-            subjCellsHtml += `<td style="font-size:11.5px; line-height:1.4; background:#ffffff;">${lines}</td>`;
-          } else {
-            subjCellsHtml += `<td style="font-size:11.5px; color:#94a3b8; background:#f8fafc;">자습</td>`;
+      // 1) 과목명(응시 학생 수) 행 — 과목명에 'n학년' 미포함
+      let subjCellsHtml = '';
+      for (const rm of roomCtxList) {
+        const sData = rm.slotData[`${day}|${p}`];
+        if (rm.grades.length === 0) {
+          subjCellsHtml += `<td style="color:#94a3b8;">-</td>`;
+        } else {
+          for (const g of rm.grades) {
+            const list = sData?.byGrade?.[g] || [];
+            if (list.length > 0) {
+              const lines = list.map(item => `${item.subj} (<strong>${item.count}명</strong>)`).join('<br>');
+              subjCellsHtml += `<td style="font-size:11px; line-height:1.35; background:#ffffff;">${lines}</td>`;
+            } else {
+              subjCellsHtml += `<td style="font-size:11px; color:#94a3b8; background:#f8fafc;">자습</td>`;
+            }
           }
         }
       }
-    }
 
-    // 복도 감독 (각 교시당 2명)
-    const corArr = state.proctorAssignments?.[`${day}|${p}|__CORRIDOR__`] || [];
-    const corHtml = `
-      <td rowspan="2" style="background:#fffbeb; vertical-align:middle;">
-        <div style="display:flex; flex-direction:column; gap:4px;">
-          ${buildProctorSelect(p, '__CORRIDOR__', 0, corArr[0] || '', usedInPeriod)}
-          ${buildProctorSelect(p, '__CORRIDOR__', 1, corArr[1] || '', usedInPeriod)}
-        </div>
-      </td>
-    `;
+      // 복도 감독 (각 교시당 2명, '없음' 포함)
+      const corArr = state.proctorAssignments?.[`${day}|${p}|__CORRIDOR__`] || [];
+      const corHtml = `
+        <td rowspan="2" style="background:#fffbeb; vertical-align:middle;">
+          <div style="display:flex; flex-direction:column; gap:3px;">
+            ${buildProctorSelect(day, p, '__CORRIDOR__', 0, corArr[0] || '', usedInPeriod)}
+            ${buildProctorSelect(day, p, '__CORRIDOR__', 1, corArr[1] || '', usedInPeriod)}
+          </div>
+        </td>
+      `;
 
-    // 2) 교실별 감독 배정 행
-    let proctorCellsHtml = '';
-    for (const rm of roomCtxList) {
-      const span = Math.max(1, rm.grades.length);
-      const sData = rm.slotData[`${day}|${p}`] || { total: 0, reqCount: 0 };
-      const rmArr = state.proctorAssignments?.[`${day}|${p}|${rm.roomName}`] || [];
-      if (sData.reqCount === 0) {
-        proctorCellsHtml += `<td colspan="${span}" style="background:#f8fafc; font-size:11px; color:#94a3b8;">감독 미배정 (0명)</td>`;
-      } else {
-        const selects = [];
-        for (let i = 0; i < sData.reqCount; i++) {
-          selects.push(buildProctorSelect(p, rm.roomName, i, rmArr[i] || '', usedInPeriod));
+      // 2) 교실별 감독 배정 행
+      let proctorCellsHtml = '';
+      for (const rm of roomCtxList) {
+        const span = Math.max(1, rm.grades.length);
+        const sData = rm.slotData[`${day}|${p}`] || { total: 0, reqCount: 0 };
+        const rmArr = state.proctorAssignments?.[`${day}|${p}|${rm.roomName}`] || [];
+        if (sData.reqCount === 0) {
+          proctorCellsHtml += `<td colspan="${span}" style="background:#f8fafc; font-size:11px; color:#94a3b8;">미배정 (0명)</td>`;
+        } else {
+          const selects = [];
+          for (let i = 0; i < sData.reqCount; i++) {
+            selects.push(buildProctorSelect(day, p, rm.roomName, i, rmArr[i] || '', usedInPeriod));
+          }
+          proctorCellsHtml += `
+            <td colspan="${span}" style="background:#f8fafc; padding:4px 5px;">
+              <div style="display:flex; flex-direction:column; gap:2px;">
+                <div style="font-size:10px; color:var(--text-muted); font-weight:700;">응시 ${sData.total}명 · 감독 ${sData.reqCount}명</div>
+                <div style="display:flex; gap:3px;">${selects.join('')}</div>
+              </div>
+            </td>
+          `;
         }
-        proctorCellsHtml += `
-          <td colspan="${span}" style="background:#f8fafc; padding:5px 6px;">
-            <div style="display:flex; flex-direction:column; gap:3px;">
-              <div style="font-size:10.5px; color:var(--text-muted); font-weight:700;">응시 ${sData.total}명 · 감독 ${sData.reqCount}명</div>
-              <div style="display:flex; gap:4px;">${selects.join('')}</div>
-            </div>
-          </td>
-        `;
       }
-    }
 
-    bodyHtml += `
-      <tr>
-        <td rowspan="2" style="font-weight:800; background:#f8fafc; white-space:nowrap;">${p}교시</td>
-        ${subjCellsHtml}
-        ${corHtml}
-      </tr>
-      <tr>
-        ${proctorCellsHtml}
-      </tr>
-    `;
+      const dayCellHtml = p === 1
+        ? `<td rowspan="${maxP * 2}" style="font-weight:800; background:#ffffff; white-space:nowrap;">${day}${dateTxt}</td>`
+        : '';
+
+      bodyHtml += `
+        <tr>
+          ${dayCellHtml}
+          <td rowspan="2" style="font-weight:800; background:#f8fafc; white-space:nowrap;">${p}교시</td>
+          ${subjCellsHtml}
+          ${corHtml}
+        </tr>
+        <tr>
+          ${proctorCellsHtml}
+        </tr>
+      `;
+    }
   }
 
+  // 한 페이지 인쇄 자동 배율 계산
+  const totalGradeSubCols = roomCtxList.reduce((acc, rm) => acc + Math.max(1, rm.grades.length), 0);
+  const estTotalW = 75 + 60 + totalGradeSubCols * 120 + 150;
+  const estTotalH = 55 + 75 + days.length * maxP * 68;
+  const printZoom = Math.max(0.35, Math.min(1, 1045 / estTotalW, 705 / estTotalH)).toFixed(3);
+  if (cardEl) cardEl.style.setProperty('--proctor-print-zoom', printZoom);
+
   wrapEl.innerHTML = `
-    <table class="data-table" id="tblProctorTimetable" style="font-size:12px;">
+    <table class="data-table" id="tblProctorTimetable" style="font-size:11.5px;">
       <thead>
         <tr>
-          <th rowspan="2" style="width:66px;">교시</th>
+          <th rowspan="2" style="width:74px;">일차</th>
+          <th rowspan="2" style="width:58px;">교시</th>
           ${roomHeaderRow1}
-          <th rowspan="2" style="min-width:150px; background:#fef3c7;">복도 감독<br><small style="font-weight:600; color:#92400e;">(각 2명)</small></th>
+          <th rowspan="2" style="min-width:140px; background:#fef3c7;">복도 감독<br><small style="font-weight:600; color:#92400e;">(각 2명)</small></th>
         </tr>
         <tr>
           ${roomHeaderRow2}
