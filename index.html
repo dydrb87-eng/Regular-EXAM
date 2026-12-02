@@ -1099,6 +1099,20 @@
     select.proctor-select option {
       text-align: center;
     }
+    #tblProctorTimetable {
+      border: 2px solid #0f172a;
+      border-collapse: collapse;
+    }
+    #tblProctorTimetable thead tr:first-child th,
+    #tblProctorTimetable thead tr:last-child th {
+      border-bottom: 2px solid #0f172a;
+    }
+    #tblProctorTimetable .proc-b-right {
+      border-right: 2px solid #0f172a !important;
+    }
+    #tblProctorTimetable .proc-b-bottom {
+      border-bottom: 2px solid #0f172a !important;
+    }
 
     /* Print Styles */
     @page {
@@ -6510,7 +6524,7 @@ function renderProctorTimetable() {
   const roomHeaderRow1 = roomCtxList.map(rm => {
     const span = Math.max(1, rm.grades.length);
     return `
-      <th colspan="${span}" style="min-width:${span * 115}px;">
+      <th colspan="${span}" class="proc-b-right" style="min-width:${span * 115}px;">
         <div style="font-size:13px;">${rm.roomName}</div>
         ${rm.clsSummary ? `<div style="font-size:10.5px; font-weight:600; color:#334155; white-space:normal; line-height:1.35; margin-top:2px;">(${rm.clsSummary})</div>` : ''}
       </th>
@@ -6518,8 +6532,8 @@ function renderProctorTimetable() {
   }).join('');
 
   const roomHeaderRow2 = roomCtxList.map(rm => {
-    if (rm.grades.length === 0) return `<th style="font-size:11px; background:#dcfce7;">-</th>`;
-    return rm.grades.map(g => `<th style="font-size:11.5px; background:#dcfce7; min-width:110px;">${g}학년</th>`).join('');
+    if (rm.grades.length === 0) return `<th class="proc-b-right" style="font-size:11px; background:#dcfce7;">-</th>`;
+    return rm.grades.map((g, gIdx) => `<th class="${gIdx === rm.grades.length - 1 ? 'proc-b-right' : ''}" style="font-size:11.5px; background:#dcfce7; min-width:110px;">${g}학년</th>`).join('');
   }).join('');
 
   const dispMode = state.proctorDisplayMode || 'both';
@@ -6566,29 +6580,33 @@ function renderProctorTimetable() {
         }
       }
 
+      const isLastPeriodOfDay = (p === maxP);
+      const dayBottomCls = isLastPeriodOfDay ? 'proc-b-bottom' : '';
+
       // 1) 과목명(응시 학생 수) 행 — 과목명에 'n학년' 미포함
       let subjCellsHtml = '';
       for (const rm of roomCtxList) {
         const sData = rm.slotData[`${day}|${p}`];
         if (rm.grades.length === 0) {
-          subjCellsHtml += `<td style="color:#94a3b8;">-</td>`;
+          subjCellsHtml += `<td class="proc-b-right" style="color:#94a3b8;">-</td>`;
         } else {
-          for (const g of rm.grades) {
+          rm.grades.forEach((g, gIdx) => {
+            const rightCls = (gIdx === rm.grades.length - 1) ? 'proc-b-right' : '';
             const list = sData?.byGrade?.[g] || [];
             if (list.length > 0) {
               const lines = list.map(item => `${item.subj} (<strong>${item.count}명</strong>)`).join('<br>');
-              subjCellsHtml += `<td style="font-size:11px; line-height:1.35; background:#ffffff;">${lines}</td>`;
+              subjCellsHtml += `<td class="${rightCls}" style="font-size:11px; line-height:1.35; background:#ffffff;">${lines}</td>`;
             } else {
-              subjCellsHtml += `<td style="font-size:11px; color:#94a3b8; background:#f8fafc;">자습</td>`;
+              subjCellsHtml += `<td class="${rightCls}" style="font-size:11px; color:#94a3b8; background:#f8fafc;">자습</td>`;
             }
-          }
+          });
         }
       }
 
       // 복도 감독 (각 교시당 2명, '없음' 포함)
       const corArr = state.proctorAssignments?.[`${day}|${p}|__CORRIDOR__`] || [];
       const corHtml = `
-        <td rowspan="2" style="background:#fffbeb; vertical-align:middle;">
+        <td rowspan="2" class="${dayBottomCls}" style="background:#fffbeb; vertical-align:middle;">
           <div style="display:flex; flex-direction:column; gap:3px;">
             ${buildProctorSelect(day, p, '__CORRIDOR__', 0, corArr[0] || '', usedInPeriod)}
             ${buildProctorSelect(day, p, '__CORRIDOR__', 1, corArr[1] || '', usedInPeriod)}
@@ -6603,14 +6621,14 @@ function renderProctorTimetable() {
         const sData = rm.slotData[`${day}|${p}`] || { total: 0, reqCount: 0 };
         const rmArr = state.proctorAssignments?.[`${day}|${p}|${rm.roomName}`] || [];
         if (sData.reqCount === 0) {
-          proctorCellsHtml += `<td colspan="${span}" style="background:#f8fafc; font-size:11px; color:#94a3b8;">미배정 (0명)</td>`;
+          proctorCellsHtml += `<td colspan="${span}" class="proc-b-right ${dayBottomCls}" style="background:#f8fafc; font-size:11px; color:#94a3b8;">미배정 (0명)</td>`;
         } else {
           const selects = [];
           for (let i = 0; i < sData.reqCount; i++) {
             selects.push(buildProctorSelect(day, p, rm.roomName, i, rmArr[i] || '', usedInPeriod));
           }
           proctorCellsHtml += `
-            <td colspan="${span}" style="background:#f8fafc; padding:4px 5px;">
+            <td colspan="${span}" class="proc-b-right ${dayBottomCls}" style="background:#f8fafc; padding:4px 5px;">
               <div style="display:flex; gap:3px; justify-content:center; align-items:center;">${selects.join('<span style="color:#475569; font-weight:700;">,</span>')}</div>
             </td>
           `;
@@ -6618,13 +6636,13 @@ function renderProctorTimetable() {
       }
 
       const dayCellHtml = p === 1
-        ? `<td rowspan="${maxP * 2}" style="font-weight:800; background:#ffffff; white-space:nowrap;">${day}${dateTxt}</td>`
+        ? `<td rowspan="${maxP * 2}" class="proc-b-right proc-b-bottom" style="font-weight:800; background:#ffffff; white-space:nowrap;">${day}${dateTxt}</td>`
         : '';
 
       bodyHtml += `
         <tr>
           ${dayCellHtml}
-          <td rowspan="2" style="font-weight:800; background:#f8fafc; white-space:nowrap;">${p}교시</td>
+          <td rowspan="2" class="proc-b-right ${dayBottomCls}" style="font-weight:800; background:#f8fafc; white-space:nowrap;">${p}교시</td>
           ${subjCellsHtml}
           ${corHtml}
         </tr>
@@ -6646,8 +6664,8 @@ function renderProctorTimetable() {
     <table class="data-table" id="tblProctorTimetable" style="font-size:11.5px;">
       <thead>
         <tr>
-          <th rowspan="2" style="width:74px;">일차</th>
-          <th rowspan="2" style="width:58px;">교시</th>
+          <th rowspan="2" class="proc-b-right" style="width:74px;">일차</th>
+          <th rowspan="2" class="proc-b-right" style="width:58px;">교시</th>
           ${roomHeaderRow1}
           <th rowspan="2" style="min-width:140px; background:#fef3c7;">복도 감독<br><small style="font-weight:600; color:#92400e;">(각 2명)</small></th>
         </tr>
