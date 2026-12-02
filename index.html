@@ -1141,7 +1141,7 @@
       .step-panel { display: none !important; }
       #step5.active, #step6.active { display: block !important; }
       .proctor-grid-wrap { display: block !important; }
-      .proctor-print-box { box-shadow: none !important; border: none !important; padding: 0 !important; zoom: var(--proctor-print-zoom, 1); overflow: visible !important; }
+      .proctor-print-box { box-shadow: none !important; border: none !important; padding: 10px 0 0 0 !important; zoom: var(--proctor-print-zoom, 1); overflow: visible !important; }
       .proctor-print-box .table-wrap { overflow: visible !important; }
       .proctor-print-box table { page-break-inside: avoid; break-inside: avoid; }
       .proctor-select { display: none !important; }
@@ -1628,12 +1628,13 @@
               </select>
             </label>
             <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">🖨️ 인쇄 / PDF 저장</button>
+            <button type="button" class="btn btn-success btn-sm" onclick="exportProctorHtmlViewer()">📥 HTML 뷰어 다운로드</button>
             <button type="button" class="btn btn-primary btn-sm" onclick="autoAssignProctors()">✨ 자동 감독 배정</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="clearProctorAssignments()">배정 초기화</button>
           </div>
         </div>
 
-        <h2 id="proctorPrintTitle" class="exam-tt-title" style="margin:4px 0 12px;"></h2>
+        <h2 id="proctorPrintTitle" class="exam-tt-title" style="margin:18px 0 14px;"></h2>
         <div id="proctorTimetableWrap" class="table-wrap"></div>
       </div>
     </div>
@@ -6593,10 +6594,14 @@ function renderProctorTimetable() {
     const printText = selectedId === '__NONE__'
       ? '없음'
       : (selectedProc ? formatProctorLabel(selectedProc) : '-');
+    const escAttr = (v) => String(v || '').replace(/"/g, '&quot;');
+    const dataAttrs = selectedProc
+      ? `data-name="${escAttr(selectedProc.name)}" data-num="${escAttr(selectedProc.num)}"`
+      : 'data-name="" data-num=""';
     return `
       <select class="proctor-select" style="width:100%; font-size:11px; padding:2px 4px; ${isSelectedActive ? 'font-weight:700; border-color:var(--primary); background:#eff6ff;' : ''}"
         onchange="setProctorAssignment('${day}', ${period}, '${escTarget}', ${slotIdx}, this.value)">${opts}</select>
-      <span class="proctor-print-val">${printText}</span>
+      <span class="proctor-print-val" ${dataAttrs}>${printText}</span>
     `;
   };
 
@@ -6725,6 +6730,233 @@ function renderStep6ProctorAll() {
   if (modeEl) modeEl.value = state.proctorDisplayMode || 'both';
   renderProctorListTable();
   renderProctorTimetable();
+}
+
+async function exportProctorHtmlViewer() {
+  if (!state.generated) {
+    alert('먼저 시간표 및 좌석 배치표를 작성해 주세요.');
+    return;
+  }
+  const wrapEl = document.getElementById('proctorTimetableWrap');
+  const cardEl = document.getElementById('proctorPrintCard');
+  if (!wrapEl) return;
+
+  const clone = wrapEl.cloneNode(true);
+  clone.querySelectorAll('select.proctor-select').forEach(el => el.remove());
+  clone.querySelectorAll('.proctor-print-val').forEach(el => {
+    el.className = 'proctor-chip';
+  });
+
+  const title = `${state.year}학년도 ${state.semester}학기 ${state.examRound} 정기시험 감독 시간표`;
+  const printZoom = cardEl ? (cardEl.style.getPropertyValue('--proctor-print-zoom') || '1') : '1';
+  const filename = `${title.replace(/[\\/:*?"<>|]/g, '_')}.html`;
+
+  const htmlDoc = `<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${title}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 20px 40px;
+      font-family: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+      background: #f4f6f9;
+      color: #0f172a;
+      font-size: 13px;
+    }
+    .viewer-card {
+      max-width: 1500px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #dce3ec;
+      border-radius: 10px;
+      padding: 28px 22px 24px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+    .viewer-title {
+      text-align: center;
+      font-size: 22px;
+      font-weight: 800;
+      margin: 8px 0 12px;
+    }
+    .search-bar-row {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .search-input {
+      padding: 6px 10px;
+      border: 1px solid #94a3b8;
+      border-radius: 6px;
+      font-size: 13px;
+      width: 210px;
+      font-family: inherit;
+    }
+    .search-input:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+    .btn {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid #94a3b8;
+      background: #fff;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .btn:hover { background: #f8fafc; }
+    .match-badge {
+      font-size: 12px;
+      font-weight: 700;
+      color: #1d4ed8;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      padding: 4px 10px;
+      border-radius: 999px;
+      display: none;
+    }
+    .table-wrap { overflow-x: auto; }
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+    table.data-table th, table.data-table td {
+      border: 1px solid #000000;
+      padding: 6px 8px;
+      text-align: center;
+      vertical-align: middle;
+    }
+    table.data-table th {
+      background: #bbf7d0;
+      font-weight: 800;
+      color: #0f172a;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    #tblProctorTimetable {
+      border: 2px solid #000000;
+      border-collapse: collapse;
+    }
+    #tblProctorTimetable thead tr:first-child th,
+    #tblProctorTimetable thead tr:last-child th {
+      border-bottom: 2px solid #000000;
+    }
+    #tblProctorTimetable thead tr:first-child th:first-child,
+    #tblProctorTimetable .proc-day-cell {
+      border-left: 2px solid #000000 !important;
+    }
+    #tblProctorTimetable thead tr:first-child th:last-child,
+    #tblProctorTimetable .proc-cor-cell {
+      border-right: 2px solid #000000 !important;
+    }
+    #tblProctorTimetable .proc-b-right { border-right: 2px solid #000000 !important; }
+    #tblProctorTimetable .proc-b-bottom { border-bottom: 2px solid #000000 !important; }
+    .proctor-chip {
+      display: inline-block;
+      font-weight: 700;
+      color: #0f172a;
+      padding: 1px 4px;
+      border-radius: 4px;
+      transition: all 0.12s;
+    }
+    .proctor-chip.is-dim {
+      opacity: 0.35;
+    }
+    .proctor-chip.is-match {
+      background: #fde047;
+      color: #0f172a;
+      outline: 2px solid #dc2626;
+      font-weight: 800;
+      opacity: 1;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    @page { size: A4 landscape; margin: 6mm 8mm 8mm 8mm; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .no-print { display: none !important; }
+      .viewer-card { box-shadow: none; border: none; padding: 10px 0 0 0; zoom: ${printZoom}; max-width: none; }
+      .table-wrap { overflow: visible !important; }
+      table { page-break-inside: avoid; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="viewer-card">
+    <h2 class="viewer-title">${title}</h2>
+    <div class="search-bar-row no-print">
+      <span id="matchBadge" class="match-badge"></span>
+      <input type="text" id="proctorSearchInput" class="search-input" placeholder="교사명(또는 번호) 검색..." oninput="filterProctors(this.value)" />
+      <button type="button" class="btn" onclick="document.getElementById('proctorSearchInput').value=''; filterProctors('');">초기화</button>
+      <button type="button" class="btn" onclick="window.print()">🖨️ 인쇄</button>
+    </div>
+    <div class="table-wrap">${clone.innerHTML}</div>
+  </div>
+  <script>
+    function filterProctors(query) {
+      const q = String(query || '').trim().toLowerCase();
+      const chips = document.querySelectorAll('.proctor-chip');
+      const badge = document.getElementById('matchBadge');
+      if (!q) {
+        chips.forEach(ch => ch.classList.remove('is-match', 'is-dim'));
+        if (badge) badge.style.display = 'none';
+        return;
+      }
+      let matchCount = 0;
+      chips.forEach(ch => {
+        const name = String(ch.dataset.name || '').toLowerCase();
+        const num = String(ch.dataset.num || '').toLowerCase();
+        const text = String(ch.textContent || '').toLowerCase();
+        const isHit = (name && name.includes(q)) || (num && num === q) || (!name && text.includes(q));
+        ch.classList.toggle('is-match', isHit);
+        ch.classList.toggle('is-dim', !isHit);
+        if (isHit) matchCount++;
+      });
+      if (badge) {
+        badge.style.display = 'inline-block';
+        badge.textContent = '총 ' + matchCount + '회 배정';
+      }
+    }
+  <\/script>
+</body>
+</html>`;
+
+  if (jsonDirHandle) {
+    try {
+      const ok = await ensureDirPermission(jsonDirHandle);
+      if (ok) {
+        const fh = await jsonDirHandle.getFileHandle(filename, { create: true });
+        const writable = await fh.createWritable();
+        await writable.write(new Blob([htmlDoc], { type: 'text/html;charset=utf-8' }));
+        await writable.close();
+        showToast('HTML 뷰어 저장 완료', 2000);
+        return;
+      }
+    } catch (err) {
+      console.warn('Directory HTML viewer save failed, falling back to download:', err);
+    }
+  }
+
+  const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast('HTML 뷰어 저장 완료', 2000);
 }
 
 init();
