@@ -1574,8 +1574,10 @@
     </div>
 
     <div class="proctor-grid-wrap">
-      <!-- 1. 감독 목록 및 사전 설정 -->
-      <div class="card no-print" id="proctorListCard">
+      <!-- 1. 감독 목록 및 사전 설정 + 참고용 정기시험 시간표 -->
+      <div id="proctorListTabPane" class="no-print" style="display:grid; grid-template-columns: minmax(380px, auto) minmax(0, 1fr); gap:18px; align-items:start;">
+        <!-- 1. 감독 목록 및 사전 설정 -->
+        <div class="card no-print" id="proctorListCard">
         <div class="card-header">
           <h2 class="card-title">1. 감독 목록 및 사전 설정</h2>
         </div>
@@ -1617,6 +1619,10 @@
             <tbody></tbody>
           </table>
         </div>
+        </div>
+
+        <!-- 오른쪽: 이전 단계의 정기시험 시간표 그대로 배치 -->
+        <div id="proctorRefTimetableWrap" style="min-width:0;"></div>
       </div>
 
       <!-- 2. 교실별 감독 시간표 -->
@@ -5128,7 +5134,7 @@ function getClassSubjectsForSlot(gen, day, period, clsCol) {
   return getUniqueDisplaySubjects(filtered, g);
 }
 
-function renderTimetableOutput() {
+function buildTimetableOutputHtml() {
   const gen = state.generated;
   const classCols = getTimetableClassColumns(gen);
   const title = `${state.year}학년도 ${state.semester}학기 ${state.examRound} 정기시험 시간표`;
@@ -5192,7 +5198,7 @@ function renderTimetableOutput() {
   const printZoom = printZoomNum.toFixed(3);
   const printTtRowH = Math.max(estRowH, Math.floor(((700 / printZoomNum) - 126) / totalBodyRows));
 
-  document.getElementById('outputTimetableArea').innerHTML = `
+  return `
     <div class="exam-tt-box" style="--tt-print-zoom:${printZoom}; --tt-print-row-h:${printTtRowH}px; overflow-x:auto;">
       <h2 class="exam-tt-title">${title}</h2>
       <table class="tt-output" style="table-layout:fixed; width:${estTotalW}px; margin:0 auto;">
@@ -5207,6 +5213,13 @@ function renderTimetableOutput() {
       </table>
     </div>
   `;
+}
+
+function renderTimetableOutput() {
+  const html = buildTimetableOutputHtml();
+  const outEl = document.getElementById('outputTimetableArea');
+  if (outEl) outEl.innerHTML = html;
+  renderProctorRefTimetable();
 }
 
 function formatSeatNumRanges(nums) {
@@ -6741,13 +6754,23 @@ function setProctorSubTab(tab) {
 
 function applyProctorSubTabVisibility() {
   const activeTab = state.activeProctorTab === 'timetable' ? 'timetable' : 'list';
-  const listCard = document.getElementById('proctorListCard');
+  const listPane = document.getElementById('proctorListTabPane');
   const printCard = document.getElementById('proctorPrintCard');
-  if (listCard) listCard.style.display = activeTab === 'list' ? '' : 'none';
+  if (listPane) listPane.style.display = activeTab === 'list' ? 'grid' : 'none';
   if (printCard) printCard.style.display = activeTab === 'timetable' ? '' : 'none';
   document.querySelectorAll('#proctorSubTabs .sub-tab').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.proctorTab === activeTab);
   });
+}
+
+function renderProctorRefTimetable() {
+  const wrap = document.getElementById('proctorRefTimetableWrap');
+  if (!wrap) return;
+  if (!state.generated) {
+    wrap.innerHTML = `<div class="card" style="color:var(--text-muted); font-size:13px;">이전 단계에서 시간표 및 좌석 배치표를 생성하면 이곳에 정기시험 시간표가 표시됩니다.</div>`;
+    return;
+  }
+  wrap.innerHTML = buildTimetableOutputHtml();
 }
 
 function renderStep6ProctorAll() {
@@ -6759,6 +6782,7 @@ function renderStep6ProctorAll() {
   if (modeEl) modeEl.value = state.proctorDisplayMode || 'both';
   applyProctorSubTabVisibility();
   renderProctorListTable();
+  renderProctorRefTimetable();
   renderProctorTimetable();
 }
 
