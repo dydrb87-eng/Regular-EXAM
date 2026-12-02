@@ -1141,7 +1141,7 @@
       .step-panel { display: none !important; }
       #step5.active, #step6.active { display: block !important; }
       .proctor-grid-wrap { display: block !important; }
-      .proctor-print-box { box-shadow: none !important; border: none !important; padding: 10px 0 0 0 !important; zoom: var(--proctor-print-zoom, 1); overflow: visible !important; }
+      .proctor-print-box { display: block !important; box-shadow: none !important; border: none !important; padding: 10px 0 0 0 !important; zoom: var(--proctor-print-zoom, 1); overflow: visible !important; }
       .proctor-print-box .table-wrap { overflow: visible !important; }
       .proctor-print-box table { page-break-inside: avoid; break-inside: avoid; }
       .proctor-select { display: none !important; }
@@ -1568,9 +1568,14 @@
 
   <!-- STEP 6: 감독 시간표 작성 -->
   <section id="step6" class="step-panel">
-    <div class="proctor-grid-wrap" style="display:grid; grid-template-columns: 420px minmax(0, 1fr); gap:18px; align-items:start;">
+    <div class="sub-tabs no-print" id="proctorSubTabs">
+      <button type="button" class="sub-tab active" data-proctor-tab="list" onclick="setProctorSubTab('list')">1. 감독 목록 및 사전 설정</button>
+      <button type="button" class="sub-tab" data-proctor-tab="timetable" onclick="setProctorSubTab('timetable')">2. 교실별 감독 시간표</button>
+    </div>
+
+    <div class="proctor-grid-wrap">
       <!-- 1. 감독 목록 및 사전 설정 -->
-      <div class="card no-print">
+      <div class="card no-print" id="proctorListCard">
         <div class="card-header">
           <h2 class="card-title">1. 감독 목록 및 사전 설정</h2>
         </div>
@@ -6728,6 +6733,23 @@ function setProctorDisplayMode(mode) {
   renderProctorTimetable();
 }
 
+function setProctorSubTab(tab) {
+  state.activeProctorTab = (tab === 'timetable') ? 'timetable' : 'list';
+  applyProctorSubTabVisibility();
+  saveToStorage();
+}
+
+function applyProctorSubTabVisibility() {
+  const activeTab = state.activeProctorTab === 'timetable' ? 'timetable' : 'list';
+  const listCard = document.getElementById('proctorListCard');
+  const printCard = document.getElementById('proctorPrintCard');
+  if (listCard) listCard.style.display = activeTab === 'list' ? '' : 'none';
+  if (printCard) printCard.style.display = activeTab === 'timetable' ? '' : 'none';
+  document.querySelectorAll('#proctorSubTabs .sub-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.proctorTab === activeTab);
+  });
+}
+
 function renderStep6ProctorAll() {
   const twoEl = document.getElementById('inpProctorTwoMin');
   const oneEl = document.getElementById('inpProctorOneMin');
@@ -6735,6 +6757,7 @@ function renderStep6ProctorAll() {
   if (twoEl) twoEl.value = state.proctorConfig?.twoThreshold ?? 20;
   if (oneEl) oneEl.value = state.proctorConfig?.oneThreshold ?? 1;
   if (modeEl) modeEl.value = state.proctorDisplayMode || 'both';
+  applyProctorSubTabVisibility();
   renderProctorListTable();
   renderProctorTimetable();
 }
