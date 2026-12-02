@@ -6611,10 +6611,7 @@ function renderProctorTimetable() {
           }
           proctorCellsHtml += `
             <td colspan="${span}" style="background:#f8fafc; padding:4px 5px;">
-              <div style="display:flex; flex-direction:column; gap:2px;">
-                <div style="font-size:10px; color:var(--text-muted); font-weight:700;">응시 ${sData.total}명</div>
-                <div style="display:flex; gap:3px; justify-content:center; align-items:center;">${selects.join('')}</div>
-              </div>
+              <div style="display:flex; gap:3px; justify-content:center; align-items:center;">${selects.join('<span style="color:#475569; font-weight:700;">,</span>')}</div>
             </td>
           `;
         }
