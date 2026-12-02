@@ -6569,7 +6569,7 @@ function renderProctorTimetable() {
   const roomHeaderRow1 = roomCtxList.map(rm => {
     const span = Math.max(1, rm.grades.length);
     return `
-      <th colspan="${span}" class="proc-b-right" style="min-width:${span * 115}px;">
+      <th colspan="${span}" class="proc-b-right" style="min-width:${span * 115}px; background:#FFFF00; color:#0f172a;">
         <div style="font-size:13px;">${rm.roomName}</div>
         ${rm.clsSummary ? `<div style="font-size:10.5px; font-weight:600; color:#334155; white-space:normal; line-height:1.35; margin-top:2px;">(${rm.clsSummary})</div>` : ''}
       </th>
@@ -6577,8 +6577,8 @@ function renderProctorTimetable() {
   }).join('');
 
   const roomHeaderRow2 = roomCtxList.map(rm => {
-    if (rm.grades.length === 0) return `<th class="proc-b-right" style="font-size:11px; background:#dcfce7;">-</th>`;
-    return rm.grades.map((g, gIdx) => `<th class="${gIdx === rm.grades.length - 1 ? 'proc-b-right' : ''}" style="font-size:11.5px; background:#dcfce7; min-width:110px;">${g}학년</th>`).join('');
+    if (rm.grades.length === 0) return `<th class="proc-b-right" style="font-size:11px; background:#FFFF00; color:#0f172a;">-</th>`;
+    return rm.grades.map((g, gIdx) => `<th class="${gIdx === rm.grades.length - 1 ? 'proc-b-right' : ''}" style="font-size:11.5px; background:#FFFF00; color:#0f172a; min-width:110px;">${g}학년</th>`).join('');
   }).join('');
 
   const dispMode = state.proctorDisplayMode || 'both';
@@ -6714,9 +6714,9 @@ function renderProctorTimetable() {
       <thead>
         <tr>
           <th rowspan="2" class="proc-b-right" style="width:74px; background:#FFFF00; color:#0f172a;">일차</th>
-          <th rowspan="2" class="proc-b-right" style="width:58px;">교시</th>
+          <th rowspan="2" class="proc-b-right" style="width:58px; background:#FFFF00; color:#0f172a;">교시</th>
           ${roomHeaderRow1}
-          <th rowspan="2" style="min-width:140px; background:#fef3c7;">복도 감독<br><small style="font-weight:600; color:#92400e;">(각 2명)</small></th>
+          <th rowspan="2" style="min-width:140px; background:#fef3c7;">복도 감독</th>
         </tr>
         <tr>
           ${roomHeaderRow2}
