@@ -1100,33 +1100,33 @@
       text-align: center;
     }
     #tblProctorTimetable {
-      border: 2px solid #0f172a;
+      border: 2px solid #000000;
       border-collapse: collapse;
     }
     #tblProctorTimetable th,
     #tblProctorTimetable td {
-      border: 1px solid #94a3b8;
+      border: 1px solid #000000;
     }
     #tblProctorTimetable thead tr:first-child th {
-      border-top: 2px solid #0f172a;
-      border-bottom: 2px solid #0f172a;
+      border-top: 2px solid #000000;
+      border-bottom: 2px solid #000000;
     }
     #tblProctorTimetable thead tr:last-child th {
-      border-bottom: 2px solid #0f172a;
+      border-bottom: 2px solid #000000;
     }
     #tblProctorTimetable thead tr:first-child th:first-child,
     #tblProctorTimetable .proc-day-cell {
-      border-left: 2px solid #0f172a !important;
+      border-left: 2px solid #000000 !important;
     }
     #tblProctorTimetable thead tr:first-child th:last-child,
     #tblProctorTimetable .proc-cor-cell {
-      border-right: 2px solid #0f172a !important;
+      border-right: 2px solid #000000 !important;
     }
     #tblProctorTimetable .proc-b-right {
-      border-right: 2px solid #0f172a !important;
+      border-right: 2px solid #000000 !important;
     }
     #tblProctorTimetable .proc-b-bottom {
-      border-bottom: 2px solid #0f172a !important;
+      border-bottom: 2px solid #000000 !important;
     }
 
     /* Print Styles */
@@ -4739,17 +4739,26 @@ function renderRetentionTable() {
     }
 
     const esc = clsKey.replace(/'/g, "\\'");
+    const homeOpts = `<option value="">(학급교실 선택)</option>` +
+      state.rooms.map(r => `<option value="${r.name}" ${(cfg.homeRoom || '')===r.name?'selected':''}>[${r.floor}] ${r.name}</option>`).join('');
     const roomOpts = state.rooms.map(r => `<option value="${r.name}" ${cfg.stayRoom===r.name?'selected':''}>[${r.floor}] ${r.name}</option>`).join('');
     const moveOpts = `<option value="">(이동 없음)</option>` +
       state.rooms.map(r => `<option value="${r.name}" ${cfg.moveRoom===r.name?'selected':''}>[${r.floor}] ${r.name}</option>`).join('');
+    const stayIsHome = !!(cfg.homeRoom && cfg.stayRoom === cfg.homeRoom);
+    const moveIsHome = !!(cfg.homeRoom && cfg.moveRoom === cfg.homeRoom);
 
     return `
       <tr>
-        <td><strong>${clsKey}</strong></td>
+        <td>
+          <div><strong>${clsKey}</strong></div>
+          <div style="margin-top:4px;">
+            <select style="font-size:11px; padding:3px 5px; max-width:130px;" onchange="updateClassCfg('${esc}', 'homeRoom', this.value)" title="자기 학급 교실 선택">${homeOpts}</select>
+          </div>
+        </td>
         <td>${stus.length}명</td>
         <td>
-          <select onchange="updateClassCfg('${esc}', 'stayRoom', this.value)">${roomOpts}</select>
-          <div style="font-size:11px; color:var(--text-muted); margin-top:3px;">잔류정원: ${hostCap}석</div>
+          <select style="${stayIsHome ? 'border-color:#dc2626; background:#fef2f2;' : ''}" onchange="updateClassCfg('${esc}', 'stayRoom', this.value)">${roomOpts}</select>
+          <div style="font-size:11px; color:var(--text-muted); margin-top:3px;">잔류정원: ${hostCap}석${stayIsHome ? ' · <span style="color:#dc2626; font-weight:700;">자기교실</span>' : ''}</div>
         </td>
         <td>
           <div style="display:flex; gap:3px; align-items:center; justify-content:center; white-space:nowrap;">
@@ -4767,7 +4776,8 @@ function renderRetentionTable() {
           ${overCount > 0 ? `<div style="font-size:11px; color:var(--danger); font-weight:700;">(정원초과 ${overCount}명 이동)</div>` : ''}
         </td>
         <td>
-          <select onchange="updateClassCfg('${esc}', 'moveRoom', this.value)">${moveOpts}</select>
+          <select style="${moveIsHome ? 'border-color:#dc2626; background:#fef2f2;' : ''}" onchange="updateClassCfg('${esc}', 'moveRoom', this.value)">${moveOpts}</select>
+          ${moveIsHome ? `<div style="font-size:11px; color:#dc2626; font-weight:700; margin-top:2px;">자기교실</div>` : ''}
         </td>
         <td style="min-width:220px;">
           <div class="student-preview-list">
@@ -4785,12 +4795,19 @@ function renderRetentionTable() {
 }
 
 function updateClassCfg(clsKey, field, val) {
-  state.classConfigs[clsKey][field] = val;
+  const cfg = state.classConfigs[clsKey];
+  cfg[field] = val;
   if (field === 'stayRoom') {
     const rm = state.rooms.find(r => r.name === val);
     if (rm) {
-      state.classConfigs[clsKey].retCols = [...getRoomRetCols(rm)];
+      cfg.retCols = [...getRoomRetCols(rm)];
     }
+  }
+  if ((field === 'stayRoom' || field === 'moveRoom') && cfg.homeRoom && val && val === cfg.homeRoom) {
+    const kindLabel = field === 'stayRoom' ? '잔류 교실' : '이동 교실';
+    alert(`⚠️ [${clsKey}]의 ${kindLabel}로 자기 학급 교실(${val})이 선택되었습니다.\n(현재 방침은 자기 학급 교실 회피이며, 선택은 그대로 유지됩니다.)`);
+  } else if (field === 'homeRoom' && val && (cfg.stayRoom === val || cfg.moveRoom === val)) {
+    alert(`⚠️ [${clsKey}]의 자기 학급 교실(${val})이 이미 잔류 또는 이동 교실로 설정되어 있습니다.\n(선택은 그대로 유지됩니다.)`);
   }
   saveToStorage();
   renderRetentionTable();
