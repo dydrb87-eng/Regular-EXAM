@@ -1796,35 +1796,50 @@
   </div>
 </div>
 
-<!-- 비출제(항상 X) 과목 자동 제외 설정 모달 -->
+<!-- 비출제(항상 X) 과목 자동 제외 및 교과군 분류 설정 모달 -->
 <div id="modalNonExamRules" class="modal-backdrop" style="display:none;">
-  <div class="modal-card" style="max-width:580px;">
+  <div class="modal-card" style="max-width:740px; max-height:88vh; display:flex; flex-direction:column;">
     <div class="modal-header">
-      <h3 style="margin:0; font-size:16px; font-weight:800;">정기시험 미출제(항상 X) 과목 목록 설정</h3>
+      <h3 style="margin:0; font-size:16px; font-weight:800;">등록 과목 교과군 분류 현황 &amp; 미출제(X) 설정</h3>
       <button type="button" class="modal-close" onclick="closeNonExamRulesModal()">×</button>
     </div>
-    <div class="modal-body">
-      <div style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px; line-height:1.45;">
-        1단계에서 수강생 명단을 업로드할 때 아래 목록에 해당하는 과목은 자동으로 <strong>X (미출제)</strong>로 처리됩니다. (쉼표 <code>,</code>로 구분)
+    <div class="modal-body" style="overflow-y:auto;">
+      <div style="margin-bottom:14px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+          <strong style="font-size:13.5px; color:#0f172a;">📚 등록된 과목의 교과군 분류 정리</strong>
+          <span id="registeredGroupSummaryBadge" style="font-size:11.5px; font-weight:700; color:#1e40af; background:#eff6ff; padding:2px 8px; border-radius:999px; border:1px solid #bfdbfe;">총 0개 과목</span>
+        </div>
+        <div id="registeredSubjectGroupsView" style="border:1px solid var(--border); border-radius:8px; background:#f8fafc; padding:10px; max-height:320px; overflow-y:auto;"></div>
       </div>
-      <div class="form-group" style="margin-bottom:12px;">
-        <label for="inpNonExamPE">체육 (과목명 일치 시 자동 X)</label>
-        <textarea id="inpNonExamPE" rows="3" style="width:100%; font-size:12.5px; line-height:1.45; resize:vertical;"></textarea>
-      </div>
-      <div class="form-group" style="margin-bottom:12px;">
-        <label for="inpNonExamArt">예술 (해당 단어를 포함하는 경우 자동 X)</label>
-        <input type="text" id="inpNonExamArt" style="width:100%; font-size:12.5px;" />
-      </div>
-      <div class="form-group" style="margin-bottom:4px;">
-        <label for="inpNonExamLiberal">교양 (과목명 일치 시 자동 X)</label>
-        <textarea id="inpNonExamLiberal" rows="2" style="width:100%; font-size:12.5px; line-height:1.45; resize:vertical;"></textarea>
-      </div>
+
+      <details style="border:1px solid var(--border); border-radius:8px; padding:10px 12px; background:#fff;">
+        <summary style="cursor:pointer; font-size:13px; font-weight:700; color:#334155; user-select:none;">
+          ⚙️ 미출제(항상 X) 과목 자동 제외 규칙 편집
+        </summary>
+        <div style="margin-top:10px;">
+          <div style="font-size:12px; color:var(--text-muted); margin-bottom:10px; line-height:1.45;">
+            1단계에서 수강생 명단을 업로드할 때 아래 목록에 해당하는 과목은 자동으로 <strong>X (미출제)</strong>로 처리됩니다. (쉼표 <code>,</code>로 구분)
+          </div>
+          <div class="form-group" style="margin-bottom:10px;">
+            <label for="inpNonExamPE">체육 (과목명 일치 시 자동 X)</label>
+            <textarea id="inpNonExamPE" rows="2" style="width:100%; font-size:12px; line-height:1.45; resize:vertical;"></textarea>
+          </div>
+          <div class="form-group" style="margin-bottom:10px;">
+            <label for="inpNonExamArt">예술 (해당 단어를 포함하는 경우 자동 X)</label>
+            <input type="text" id="inpNonExamArt" style="width:100%; font-size:12px;" />
+          </div>
+          <div class="form-group" style="margin-bottom:4px;">
+            <label for="inpNonExamLiberal">교양 (과목명 일치 시 자동 X)</label>
+            <textarea id="inpNonExamLiberal" rows="2" style="width:100%; font-size:12px; line-height:1.45; resize:vertical;"></textarea>
+          </div>
+        </div>
+      </details>
     </div>
     <div class="modal-footer" style="justify-content:space-between;">
       <button type="button" class="btn btn-outline btn-sm" onclick="resetNonExamRules()">기본값 복원</button>
       <div style="display:flex; gap:8px;">
-        <button type="button" class="btn btn-outline" onclick="closeNonExamRulesModal()">취소</button>
-        <button type="button" class="btn btn-primary" onclick="saveNonExamRules()">저장 및 적용</button>
+        <button type="button" class="btn btn-outline" onclick="closeNonExamRulesModal()">닫기</button>
+        <button type="button" class="btn btn-primary" onclick="saveNonExamRules()">규칙 저장 및 적용</button>
       </div>
     </div>
   </div>
@@ -2905,11 +2920,192 @@ function isPhysicalOrArt(curriculum, subjName) {
   return false;
 }
 
+// 업로드된 엑셀 자료 기준 교과군-과목명-과목구분 마스터 목록 (231개)
+const SUBJECT_CURRICULUM_CATALOG = [
+  ['과학','고급 물리학','진로 선택'],['과학','고급 생명과학','진로 선택'],['과학','고급 지구과학','진로 선택'],['과학','고급 화학','진로 선택'],
+  ['과학','과학과제 연구','진로 선택'],['과학','과학의 역사와 문화','일반 선택'],['과학','기후변화와 환경생태','융합 선택'],['과학','물리학','일반 선택'],
+  ['과학','물리학 실험','융합 선택'],['과학','물질과 에너지','진로 선택'],['과학','생명 과학','일반 선택'],['과학','생명과학','일반 선택'],
+  ['과학','생명과학 실험','융합 선택'],['과학','생물의 유전','일반 선택'],['과학','세포와 물질 대사','일반 선택'],['과학','세포와 물질대사','일반 선택'],
+  ['과학','역학과 에너지','일반 선택'],['과학','융합 과학 탐구','일반 선택'],['과학','융합과학 탐구','일반 선택'],['과학','전자기와 양자','일반 선택'],
+  ['과학','지구과학','일반 선택'],['과학','지구과학 실험','융합 선택'],['과학','지구시스템과학','진로 선택'],['과학','행성우주과학','진로 선택'],
+  ['과학','화학','일반 선택'],['과학','화학 반응의 세계','진로 선택'],['과학','화학 실험','융합 선택'],
+  ['국어','독서 토론과 글쓰기','일반 선택'],['국어','독서와 작문','일반 선택'],['국어','매체 의사소통','일반 선택'],['국어','문학','일반 선택'],
+  ['국어','문학과 영상','일반 선택'],['국어','언어생활 탐구','일반 선택'],['국어','주제 탐구 독서','일반 선택'],['국어','직무 의사소통','진로 선택'],
+  ['국어','화법과 언어','일반 선택'],
+  ['미지정','간호의 기초','일반 선택'],['미지정','고급 체육 전공 실기','일반 선택'],['미지정','공통국어1','일반 선택'],['미지정','공통국어2','일반 선택'],
+  ['미지정','공통수학1','일반 선택'],['미지정','공통수학2','일반 선택'],['미지정','공통영어1','일반 선택'],['미지정','공통영어2','일반 선택'],
+  ['미지정','과학탐구실험1','일반 선택'],['미지정','과학탐구실험2','일반 선택'],['미지정','기계 기초 공작','일반 선택'],['미지정','기계요소 설계','일반 선택'],
+  ['미지정','기업과 경영','일반 선택'],['미지정','기초 제도','일반 선택'],['미지정','디자인 일반','일반 선택'],['미지정','미용의 기초','일반 선택'],
+  ['미지정','사무 관리','일반 선택'],['미지정','상업 경제','일반 선택'],['미지정','스포츠 경기 기술','일반 선택'],['미지정','육상','일반 선택'],
+  ['미지정','정보 처리와 관리','일반 선택'],['미지정','통합과학1','일반 선택'],['미지정','통합과학2','일반 선택'],['미지정','한국사1','일반 선택'],
+  ['미지정','한국사2','일반 선택'],['미지정','헤어 미용','일반 선택'],['미지정','회계 원리','일반 선택'],['미지정','회계원리','일반 선택'],
+  ['사회','경제','일반 선택'],['사회','국제 경제','진로 선택'],['사회','국제 관계와 국제 기구','진로 선택'],['사회','국제 관계의 이해','진로 선택'],
+  ['사회','국제 정치','진로 선택'],['사회','국제법','진로 선택'],['사회','금융과 경제생활','일반 선택'],['사회','기후변화와 지속가능한 세계','융합 선택'],
+  ['사회','도시의 미래 탐구','진로 선택'],['사회','동아시아 역사 기행','일반 선택'],['사회','법과 사회','일반 선택'],['사회','비교 문화','진로 선택'],
+  ['사회','사회 문제 탐구','일반 선택'],['사회','사회 탐구 방법','진로 선택'],['사회','사회과제 연구','진로 선택'],['사회','사회문제 탐구','일반 선택'],
+  ['사회','사회와 문화','일반 선택'],['사회','세계 문제와 미래 사회','진로 선택'],['사회','세계사','일반 선택'],['사회','세계시민과 지리','일반 선택'],
+  ['사회','여행지리','일반 선택'],['사회','역사로 탐구하는 현대 세계','일반 선택'],['사회','윤리문제 탐구','일반 선택'],['사회','윤리와 사상','일반 선택'],
+  ['사회','인문학과 윤리','진로 선택'],['사회','정치','진로 선택'],['사회','지역 이해','진로 선택'],['사회','통합사회1','일반 선택'],
+  ['사회','통합사회2','일반 선택'],['사회','한국 사회의 이해','진로 선택'],['사회','한국지리 탐구','진로 선택'],['사회','현대 사회와 윤리','일반 선택'],
+  ['사회','현대 세계의 변화','진로 선택'],['사회','현대사회와 윤리','일반 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','교육의 이해','일반 선택'],['생활·교양·기술·가정·정보·제2외국어','기술·가정','일반 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','논리와 사고','진로 선택'],['생활·교양·기술·가정·정보·제2외국어','논술','일반 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','데이터 과학','진로 선택'],['생활·교양·기술·가정·정보·제2외국어','독일어','일반 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','독일어 회화','진로 선택'],['생활·교양·기술·가정·정보·제2외국어','독일어권 문화','융합 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','러시아 문화','융합 선택'],['생활·교양·기술·가정·정보·제2외국어','러시아어','일반 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','러시아어 회화','진로 선택'],['생활·교양·기술·가정·정보·제2외국어','로봇과 공학세계','진로 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','베트남 문화','융합 선택'],['생활·교양·기술·가정·정보·제2외국어','베트남어','일반 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','베트남어 회화','진로 선택'],['생활·교양·기술·가정·정보·제2외국어','보건','일반 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','삶과 종교','진로 선택'],['생활·교양·기술·가정·정보·제2외국어','생애 설계와 자립','융합 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','생애설계와자립','일반 선택'],['생활·교양·기술·가정·정보·제2외국어','생태와 환경','일반 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','생활과학 탐구','진로 선택'],['생활·교양·기술·가정·정보·제2외국어','소프트웨어와 생활','융합 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','스페인어','일반 선택'],['생활·교양·기술·가정·정보·제2외국어','스페인어 회화','진로 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','스페인어권 문화','융합 선택'],['생활·교양·기술·가정·정보·제2외국어','심화 독일어','진로 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','심화 러시아어','진로 선택'],['생활·교양·기술·가정·정보·제2외국어','심화 베트남어','진로 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','심화 스페인어','진로 선택'],['생활·교양·기술·가정·정보·제2외국어','심화 아랍어','진로 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','심화 일본어','진로 선택'],['생활·교양·기술·가정·정보·제2외국어','심화 중국어','진로 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','심화 프랑스어','진로 선택'],['생활·교양·기술·가정·정보·제2외국어','아동발달과 부모','일반 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','아랍 문화','융합 선택'],['생활·교양·기술·가정·정보·제2외국어','아랍어','일반 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','아랍어 회화','진로 선택'],['생활·교양·기술·가정·정보·제2외국어','언어생활과 한자','융합 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','인간과 경제 활동','일반 선택'],['생활·교양·기술·가정·정보·제2외국어','인간과 경제활동','융합 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','인간과 심리','일반 선택'],['생활·교양·기술·가정·정보·제2외국어','인간과 철학','일반 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','인공지능 기초','진로 선택'],['생활·교양·기술·가정·정보·제2외국어','일본 문화','일반 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','일본어','일반 선택'],['생활·교양·기술·가정·정보·제2외국어','일본어 회화','일반 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','정보','일반 선택'],['생활·교양·기술·가정·정보·제2외국어','정보과학','진로 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','중국 문화','일반 선택'],['생활·교양·기술·가정·정보·제2외국어','중국어','일반 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','중국어 회화','일반 선택'],['생활·교양·기술·가정·정보·제2외국어','지식 재산 일반','융합 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','진로와 직업','일반 선택'],['생활·교양·기술·가정·정보·제2외국어','진로와직업','일반 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','창의 공학 설계','융합 선택'],['생활·교양·기술·가정·정보·제2외국어','프랑스어','일반 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','프랑스어 회화','진로 선택'],['생활·교양·기술·가정·정보·제2외국어','프랑스어권 문화','융합 선택'],
+  ['생활·교양·기술·가정·정보·제2외국어','한문','일반 선택'],['생활·교양·기술·가정·정보·제2외국어','한문 고전 읽기','진로 선택'],
+  ['수학','경제 수학','일반 선택'],['수학','고급 기하','진로 선택'],['수학','고급 대수','진로 선택'],['수학','고급 미적분','진로 선택'],
+  ['수학','기본수학1','일반 선택'],['수학','기본수학2','공통대체'],['수학','기하','일반 선택'],['수학','대수','일반 선택'],
+  ['수학','미적분Ⅰ','일반 선택'],['수학','미적분Ⅱ','일반 선택'],['수학','수학 과제 탐구','일반 선택'],['수학','수학과 문화','일반 선택'],
+  ['수학','수학과제 탐구','일반 선택'],['수학','실용 통계','일반 선택'],['수학','이산 수학','진로 선택'],['수학','인공지능 수학','일반 선택'],
+  ['수학','전문 수학','진로 선택'],['수학','직무 수학','진로 선택'],['수학','확률과 통계','일반 선택'],
+  ['영어','기본영어1','일반 선택'],['영어','기본영어2','공통대체'],['영어','미디어 영어','일반 선택'],['영어','세계 문화와 영어','일반 선택'],
+  ['영어','실생활 영어 회화','일반 선택'],['영어','심화 영어','진로 선택'],['영어','심화 영어 독해와 작문','일반 선택'],['영어','심화 영어 독해Ⅰ','진로 선택'],
+  ['영어','심화 영어 독해Ⅱ','진로 선택'],['영어','심화 영어 작문Ⅰ','진로 선택'],['영어','심화 영어 작문Ⅱ','진로 선택'],['영어','심화 영어 회화Ⅰ','진로 선택'],
+  ['영어','심화 영어 회화Ⅱ','진로 선택'],['영어','심화 영어Ⅰ','진로 선택'],['영어','심화 영어Ⅱ','진로 선택'],['영어','영미 문학 읽기','일반 선택'],
+  ['영어','영어 독해와 작문','일반 선택'],['영어','영어 발표와 토론','진로 선택'],['영어','영어Ⅰ','일반 선택'],['영어','영어Ⅱ','일반 선택'],
+  ['영어','직무 영어','진로 선택'],
+  ['예술','극 창작','진로 선택'],['예술','문예 창작의 이해','일반 선택'],['예술','문장론','진로 선택'],['예술','문학 감상과 비평','진로 선택'],
+  ['예술','문학과 매체','융합 선택'],['예술','미술','일반 선택'],['예술','미술 감상과 비평','일반 선택'],['예술','미술 이론','진로 선택'],
+  ['예술','미술 전공 실기','진로 선택'],['예술','미술 창작','일반 선택'],['예술','미술과 매체','융합 선택'],['예술','소설 창작','진로 선택'],
+  ['예술','시 창작','진로 선택'],['예술','연극','일반 선택'],['예술','음악','일반 선택'],['예술','음악 감상과 비평','일반 선택'],
+  ['예술','음악 연주와 창작','일반 선택'],['예술','음악 이론','진로 선택'],['예술','음악 전공 실기','진로 선택'],['예술','음악과 미디어','융합 선택'],
+  ['체육','기초 체육 전공 실기','일반 선택'],['체육','스포츠 개론','진로 선택'],['체육','스포츠 경기 분석','일반 선택'],['체육','스포츠 경기 체력','일반 선택'],
+  ['체육','스포츠 과학','일반 선택'],['체육','스포츠 교육','융합 선택'],['체육','스포츠 문화','일반 선택'],['체육','스포츠 생활1','일반 선택'],
+  ['체육','스포츠 생활2','일반 선택'],['체육','심화 체육 전공 실기','일반 선택'],['체육','운동과 건강','일반 선택'],['체육','체육1','일반 선택'],
+  ['체육','체육2','일반 선택']
+];
+
+const SUBJECT_GROUP_LOOKUP = (() => {
+  const map = new Map();
+  const norm = (s) => String(s || '').replace(/\s+/g, '').trim();
+  for (const [group, name, type] of SUBJECT_CURRICULUM_CATALOG) {
+    const key = norm(name);
+    if (!map.has(key)) map.set(key, { group, name, type });
+  }
+  return map;
+})();
+
+function lookupSubjectGroupInfo(subjName) {
+  const clean = String(subjName || '').replace(/\s*\(\d+반\)$/, '').trim();
+  const normKey = clean.replace(/\s+/g, '');
+  if (SUBJECT_GROUP_LOOKUP.has(normKey)) {
+    return SUBJECT_GROUP_LOOKUP.get(normKey);
+  }
+  // 로마숫자(Ⅰ/Ⅱ/I/II) 변형 대응
+  const altKey = normKey.replace(/Ⅰ/g, '1').replace(/Ⅱ/g, '2');
+  for (const [k, v] of SUBJECT_GROUP_LOOKUP.entries()) {
+    if (k.replace(/Ⅰ/g, '1').replace(/Ⅱ/g, '2') === altKey) return v;
+  }
+  return null;
+}
+
+function renderRegisteredSubjectGroups() {
+  const viewEl = document.getElementById('registeredSubjectGroupsView');
+  const badgeEl = document.getElementById('registeredGroupSummaryBadge');
+  if (!viewEl) return;
+
+  const entries = Object.entries(state.subjectsMap || {});
+  // 반별 분할 과목은 baseSubject + grade 기준으로 묶어서 중복 제거
+  const uniqMap = new Map();
+  for (const [sKey, info] of entries) {
+    const base = info.baseSubject || info.subject;
+    const uKey = `${info.grade}|${base}`;
+    const isExam = state.subjectSettings[sKey]?.isExam !== false;
+    if (!uniqMap.has(uKey)) {
+      uniqMap.set(uKey, { grade: info.grade, subject: base, isExam, curriculum: info.curriculum });
+    } else if (isExam) {
+      uniqMap.get(uKey).isExam = true;
+    }
+  }
+
+  const list = [...uniqMap.values()];
+  if (badgeEl) badgeEl.textContent = `총 ${list.length}개 과목`;
+
+  if (list.length === 0) {
+    viewEl.innerHTML = `<div style="padding:18px; text-align:center; color:var(--text-muted); font-size:12.5px;">1단계에서 수강생 명단을 업로드하면 등록된 과목이 교과군별로 자동 정리되어 표시됩니다.</div>`;
+    return;
+  }
+
+  const GROUP_ORDER = [
+    '국어', '수학', '영어', '사회', '과학',
+    '생활·교양·기술·가정·정보·제2외국어', '예술', '체육', '미지정', '기타(목록 외)'
+  ];
+  const grouped = {};
+  for (const item of list) {
+    const found = lookupSubjectGroupInfo(item.subject);
+    const grp = found ? found.group : '기타(목록 외)';
+    const type = found ? found.type : '';
+    if (!grouped[grp]) grouped[grp] = [];
+    grouped[grp].push({ ...item, type });
+  }
+
+  const groupKeys = Object.keys(grouped).sort((a, b) => {
+    const ia = GROUP_ORDER.indexOf(a);
+    const ib = GROUP_ORDER.indexOf(b);
+    if (ia >= 0 && ib >= 0) return ia - ib;
+    if (ia >= 0) return -1;
+    if (ib >= 0) return 1;
+    return a.localeCompare(b, 'ko');
+  });
+
+  viewEl.innerHTML = groupKeys.map(grp => {
+    const items = grouped[grp].sort((a, b) => (a.grade - b.grade) || a.subject.localeCompare(b.subject, 'ko'));
+    const chipsHtml = items.map(it => {
+      const oxBadge = it.isExam
+        ? `<span style="background:#dcfce7; color:#15803d; padding:1px 5px; border-radius:4px; font-size:10.5px; font-weight:800;">O</span>`
+        : `<span style="background:#fee2e2; color:#b91c1c; padding:1px 5px; border-radius:4px; font-size:10.5px; font-weight:800;">X</span>`;
+      const typeTxt = it.type ? ` · ${it.type}` : '';
+      return `
+        <span title="${grp}${typeTxt}" style="display:inline-flex; align-items:center; gap:5px; padding:4px 8px; border-radius:6px; background:#fff; border:1px solid #cbd5e1; font-size:12px; font-weight:600; color:#0f172a;">
+          <span style="font-size:10.5px; font-weight:800; color:#475569;">[${it.grade}학년]</span>
+          <span>${it.subject}</span>
+          ${it.type ? `<span style="font-size:10.5px; color:#64748b; font-weight:500;">(${it.type})</span>` : ''}
+          ${oxBadge}
+        </span>`;
+    }).join('');
+
+    return `
+      <div style="margin-bottom:10px; padding:8px 10px; background:#fff; border:1px solid #e2e8f0; border-radius:8px;">
+        <div style="display:flex; align-items:center; gap:6px; margin-bottom:6px;">
+          <strong style="font-size:13px; color:#1e40af;">${grp}</strong>
+          <span style="font-size:11px; font-weight:700; color:#475569; background:#f1f5f9; padding:1px 7px; border-radius:999px;">${items.length}개</span>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px;">${chipsHtml}</div>
+      </div>`;
+  }).join('');
+}
+
 function openNonExamRulesModal() {
   const rules = getNonExamRules();
   document.getElementById('inpNonExamPE').value = rules.pe.join(', ');
   document.getElementById('inpNonExamArt').value = rules.artKeywords.join(', ');
   document.getElementById('inpNonExamLiberal').value = rules.liberal.join(', ');
+  renderRegisteredSubjectGroups();
   document.getElementById('modalNonExamRules').style.display = 'flex';
 }
 
