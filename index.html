@@ -1536,18 +1536,18 @@
           <div style="font-size:12px; font-weight:800; color:var(--text); margin-bottom:6px;">교실별 감독 수 배정 기준</div>
           <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; font-size:12px;">
             <label style="display:inline-flex; align-items:center; gap:4px; font-weight:600;">
-              <span>2명 배치:</span>
-              <input type="number" id="inpProctorTwoMin" min="1" max="100" value="20" style="width:58px; text-align:center;" onchange="updateProctorConfig()" />
-              <span>명 이상</span>
-            </label>
-            <label style="display:inline-flex; align-items:center; gap:4px; font-weight:600;">
               <span>1명 배치:</span>
               <input type="number" id="inpProctorOneMin" min="1" max="100" value="1" style="width:58px; text-align:center;" onchange="updateProctorConfig()" />
               <span>명 이상</span>
             </label>
+            <label style="display:inline-flex; align-items:center; gap:4px; font-weight:600;">
+              <span>2명 배치:</span>
+              <input type="number" id="inpProctorTwoMin" min="1" max="100" value="20" style="width:58px; text-align:center;" onchange="updateProctorConfig()" />
+              <span>명 이상</span>
+            </label>
           </div>
           <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">
-            (2명 기준 이상이면 2명, 1명 기준 이상이면 1명, 0명이면 감독 미배정)
+            (1명 기준 이상이면 1명, 2명 기준 이상이면 2명, 0명이면 감독 미배정)
           </div>
         </div>
 
@@ -6312,6 +6312,14 @@ function getProctorCountsByDay() {
   return counts;
 }
 
+function updateProctorNum(procId, val) {
+  const proc = (state.proctors || []).find(p => p.id === procId);
+  if (!proc) return;
+  proc.num = Math.max(1, Number(val) || 1);
+  saveToStorage();
+  renderStep6ProctorAll();
+}
+
 function renderProctorListTable() {
   const days = getProctorDays();
   const counts = getProctorCountsByDay();
@@ -6321,7 +6329,7 @@ function renderProctorListTable() {
 
   thead.innerHTML = `
     <tr>
-      <th style="width:52px;">번호</th>
+      <th style="width:60px;">번호</th>
       <th>교사명</th>
       ${days.map(d => `<th style="width:54px;">${d}</th>`).join('')}
       <th style="width:46px;">계</th>
@@ -6343,7 +6351,12 @@ function renderProctorListTable() {
       : '';
     return `
       <tr>
-        <td><strong>${proc.num}</strong></td>
+        <td>
+          <input type="number" min="1" max="999" value="${proc.num}"
+            style="width:52px; padding:3px 4px; text-align:center; font-weight:700;"
+            onchange="updateProctorNum('${proc.id}', this.value)"
+            title="감독 번호 직접 수정" />
+        </td>
         <td style="text-align:left;">
           <button type="button" onclick="openProctorEditModal('${proc.id}')"
             style="background:transparent; border:none; padding:0; font-weight:700; color:var(--primary); cursor:pointer; font-size:12.5px; text-decoration:underline;"
