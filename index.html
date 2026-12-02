@@ -1103,9 +1103,24 @@
       border: 2px solid #0f172a;
       border-collapse: collapse;
     }
-    #tblProctorTimetable thead tr:first-child th,
+    #tblProctorTimetable th,
+    #tblProctorTimetable td {
+      border: 1px solid #94a3b8;
+    }
+    #tblProctorTimetable thead tr:first-child th {
+      border-top: 2px solid #0f172a;
+      border-bottom: 2px solid #0f172a;
+    }
     #tblProctorTimetable thead tr:last-child th {
       border-bottom: 2px solid #0f172a;
+    }
+    #tblProctorTimetable thead tr:first-child th:first-child,
+    #tblProctorTimetable .proc-day-cell {
+      border-left: 2px solid #0f172a !important;
+    }
+    #tblProctorTimetable thead tr:first-child th:last-child,
+    #tblProctorTimetable .proc-cor-cell {
+      border-right: 2px solid #0f172a !important;
     }
     #tblProctorTimetable .proc-b-right {
       border-right: 2px solid #0f172a !important;
@@ -6606,7 +6621,7 @@ function renderProctorTimetable() {
       // 복도 감독 (각 교시당 2명, '없음' 포함)
       const corArr = state.proctorAssignments?.[`${day}|${p}|__CORRIDOR__`] || [];
       const corHtml = `
-        <td rowspan="2" class="${dayBottomCls}" style="background:#fffbeb; vertical-align:middle;">
+        <td rowspan="2" class="proc-cor-cell ${dayBottomCls}" style="background:#fffbeb; vertical-align:middle;">
           <div style="display:flex; flex-direction:column; gap:3px;">
             ${buildProctorSelect(day, p, '__CORRIDOR__', 0, corArr[0] || '', usedInPeriod)}
             ${buildProctorSelect(day, p, '__CORRIDOR__', 1, corArr[1] || '', usedInPeriod)}
@@ -6636,7 +6651,7 @@ function renderProctorTimetable() {
       }
 
       const dayCellHtml = p === 1
-        ? `<td rowspan="${maxP * 2}" class="proc-b-right proc-b-bottom" style="font-weight:800; background:#ffffff; white-space:nowrap;">${day}${dateTxt}</td>`
+        ? `<td rowspan="${maxP * 2}" class="proc-day-cell proc-b-right proc-b-bottom" style="font-weight:800; background:#ffffff; white-space:nowrap;">${day}${dateTxt}</td>`
         : '';
 
       bodyHtml += `
