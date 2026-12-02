@@ -1120,8 +1120,9 @@
       .seat-columns { align-items: flex-start; }
       .seat-col-block { gap: 30px; }
       table.seat-card td { height: var(--print-row-h, 27px); padding: 1px 3px; line-height: 1.15; }
-      .exam-tt-box { box-shadow: none; border: none; padding: 0; zoom: var(--tt-print-zoom, 1); overflow: visible !important; }
-      .exam-tt-box table.tt-output { page-break-inside: avoid; break-inside: avoid; }
+      .exam-tt-box { box-shadow: none; border: none; padding: 0; zoom: var(--tt-print-zoom, 1); overflow: visible !important; text-align: center; }
+      .exam-tt-box table.tt-output { page-break-inside: avoid; break-inside: avoid; margin: 0 auto !important; }
+      .exam-tt-box table.tt-output tbody td { height: var(--tt-print-row-h, auto); }
     }
   </style>
 </head>
@@ -1159,6 +1160,7 @@
     <button class="step-tab" data-step="3"><span class="step-num">3</span> 시험 시간표 편성</button>
     <button class="step-tab" data-step="4"><span class="step-num">4</span> 교실 설정 &amp; 잔류·이동 배치</button>
     <button class="step-tab" data-step="5"><span class="step-num">5</span> 시간표 &amp; 좌석 배치표 출력</button>
+    <button class="step-tab" data-step="6"><span class="step-num">6</span> 감독 시간표 작성</button>
   </div>
 </nav>
 
@@ -1281,15 +1283,16 @@
       <!-- 2. O/X -->
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">2. 정기시험 출제 과목 구분 (O / X)</h2>
-          <div style="display:flex; gap:6px; align-items:center;">
+          <h2 class="card-title">2. 정기시험 출제 과목 구분</h2>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
             <span id="unplacedCountBadge" style="font-size:12px; font-weight:700; padding:3px 10px; border-radius:999px; background:#fef3c7; color:#b45309; border:1px solid #fde68a; display:none;">미배치 0개</span>
-            <button class="btn btn-outline btn-sm" id="btnAllO">전체 O</button>
-            <button class="btn btn-outline btn-sm" id="btnAllX">전체 X</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnAllO">전체 O</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnAllX">전체 X</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnOpenNonExamRules" onclick="openNonExamRulesModal()">⚙️ 설정</button>
           </div>
         </div>
         <p style="margin:0 0 10px; font-size:12px; color:var(--text-muted);">
-          체육·예술 교과는 기본값 <strong>X</strong>로 설정됩니다. 미출제 과목을 <strong>X</strong>로 제외하면 오른쪽 2·3학년 동시배치 목록에서도 자동 제외됩니다.
+          '설정'에 등록된 비출제 과목(체육·예술·교양)은 업로드 시 자동으로 <strong>X</strong> 처리됩니다. 미출제 과목을 <strong>X</strong>로 제외하면 오른쪽 2·3학년 동시배치 목록에서도 자동 제외됩니다.
         </p>
         <div class="sub-tabs" id="oxGradeTabs" style="margin-bottom:10px;">
           <button type="button" class="sub-tab active" data-grade="1">1학년</button>
@@ -1515,10 +1518,110 @@
 
     <div class="footer-nav no-print">
       <button class="btn btn-outline" onclick="goStep(4)">← 설정 수정하기</button>
+      <button class="btn btn-primary btn-lg" onclick="goStep(6)">다음: 감독 시간표 작성 →</button>
+    </div>
+  </section>
+
+  <!-- STEP 6: 감독 시간표 작성 -->
+  <section id="step6" class="step-panel">
+    <div style="display:grid; grid-template-columns: 420px minmax(0, 1fr); gap:18px; align-items:start;">
+      <!-- 1. 감독 목록 및 사전 설정 -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">1. 감독 목록 및 사전 설정</h2>
+        </div>
+
+        <!-- 교실별 감독 수 배정 기준 -->
+        <div style="background:var(--surface-alt); border:1px solid var(--border); border-radius:8px; padding:10px 12px; margin-bottom:12px;">
+          <div style="font-size:12px; font-weight:800; color:var(--text); margin-bottom:6px;">교실별 감독 수 배정 기준</div>
+          <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; font-size:12px;">
+            <label style="display:inline-flex; align-items:center; gap:4px; font-weight:600;">
+              <span>2명 배치:</span>
+              <input type="number" id="inpProctorTwoMin" min="1" max="100" value="20" style="width:58px; text-align:center;" onchange="updateProctorConfig()" />
+              <span>명 이상</span>
+            </label>
+            <label style="display:inline-flex; align-items:center; gap:4px; font-weight:600;">
+              <span>1명 배치:</span>
+              <input type="number" id="inpProctorOneMin" min="1" max="100" value="1" style="width:58px; text-align:center;" onchange="updateProctorConfig()" />
+              <span>명 이상</span>
+            </label>
+          </div>
+          <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">
+            (2명 기준 이상이면 2명, 1명 기준 이상이면 1명, 0명이면 감독 미배정)
+          </div>
+        </div>
+
+        <!-- 감독 교사 등록 -->
+        <div style="display:flex; gap:6px; margin-bottom:10px;">
+          <input type="text" id="inpNewProctorName" placeholder="교사명 입력 (쉼표로 여러 명 가능)" style="flex:1;"
+            onkeydown="if(event.key==='Enter'){ event.preventDefault(); addProctorFromInput(); }" />
+          <button type="button" class="btn btn-primary btn-sm" onclick="addProctorFromInput()">+ 등록</button>
+        </div>
+
+        <p style="margin:0 0 8px; font-size:11.5px; color:var(--text-muted);">
+          💡 <strong>교사명</strong>을 클릭하면 편집 모드로 전환되어 <strong>감독 불가능한 시간</strong>을 설정할 수 있습니다.
+        </p>
+
+        <div class="table-wrap" style="max-height:500px; overflow-y:auto;">
+          <table class="data-table" id="tblProctorList" style="font-size:12px;">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 2. 교실별 감독 시간표 -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">2. 교실별 감독 시간표</h2>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="autoAssignProctors()">✨ 자동 감독 배정</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="clearProctorAssignments()">배정 초기화</button>
+          </div>
+        </div>
+
+        <div class="sub-tabs" id="proctorDayTabs" style="margin-bottom:12px;"></div>
+        <div id="proctorTimetableWrap" class="table-wrap"></div>
+      </div>
+    </div>
+
+    <div class="footer-nav no-print">
+      <button class="btn btn-outline" onclick="goStep(5)">← 이전: 시간표 &amp; 좌석 배치표 출력</button>
       <div></div>
     </div>
   </section>
 </main>
+
+<!-- 감독 교사 편집 및 감독 불가 시간 설정 모달 -->
+<div id="modalProctorEdit" class="modal-backdrop" style="display:none;">
+  <div class="modal-card" style="max-width:560px;">
+    <div class="modal-header">
+      <h3 style="margin:0; font-size:16px; font-weight:800;">감독 교사 편집 · 감독 불가 시간 설정</h3>
+      <button type="button" class="modal-close" onclick="closeProctorEditModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="editProctorId" />
+      <div class="form-row" style="margin-bottom:14px;">
+        <div class="form-group">
+          <label for="editProctorNum">감독 번호</label>
+          <input type="number" id="editProctorNum" min="1" max="999" style="width:90px; text-align:center;" />
+        </div>
+        <div class="form-group" style="flex:1;">
+          <label for="editProctorName">교사명</label>
+          <input type="text" id="editProctorName" style="width:100%;" />
+        </div>
+      </div>
+      <div style="font-size:12.5px; font-weight:700; color:var(--text-muted); margin-bottom:8px;">
+        감독 불가능한 시간 선택 (체크 시 해당 교시 자동 배정 제외)
+      </div>
+      <div id="editProctorUnavailableGrid" class="table-wrap"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline" onclick="closeProctorEditModal()">취소</button>
+      <button type="button" class="btn btn-primary" onclick="saveProctorEdit()">저장</button>
+    </div>
+  </div>
+</div>
 
 <!-- 새 정기시험 탭 추가 팝업 모달 -->
 <div id="modalAddSession" class="modal-backdrop" style="display:none;">
@@ -1601,6 +1704,40 @@
   </div>
 </div>
 
+<!-- 비출제(항상 X) 과목 자동 제외 설정 모달 -->
+<div id="modalNonExamRules" class="modal-backdrop" style="display:none;">
+  <div class="modal-card" style="max-width:580px;">
+    <div class="modal-header">
+      <h3 style="margin:0; font-size:16px; font-weight:800;">정기시험 미출제(항상 X) 과목 목록 설정</h3>
+      <button type="button" class="modal-close" onclick="closeNonExamRulesModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px; line-height:1.45;">
+        1단계에서 수강생 명단을 업로드할 때 아래 목록에 해당하는 과목은 자동으로 <strong>X (미출제)</strong>로 처리됩니다. (쉼표 <code>,</code>로 구분)
+      </div>
+      <div class="form-group" style="margin-bottom:12px;">
+        <label for="inpNonExamPE">체육 (과목명 일치 시 자동 X)</label>
+        <textarea id="inpNonExamPE" rows="3" style="width:100%; font-size:12.5px; line-height:1.45; resize:vertical;"></textarea>
+      </div>
+      <div class="form-group" style="margin-bottom:12px;">
+        <label for="inpNonExamArt">예술 (해당 단어를 포함하는 경우 자동 X)</label>
+        <input type="text" id="inpNonExamArt" style="width:100%; font-size:12.5px;" />
+      </div>
+      <div class="form-group" style="margin-bottom:4px;">
+        <label for="inpNonExamLiberal">교양 (과목명 일치 시 자동 X)</label>
+        <textarea id="inpNonExamLiberal" rows="2" style="width:100%; font-size:12.5px; line-height:1.45; resize:vertical;"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer" style="justify-content:space-between;">
+      <button type="button" class="btn btn-outline btn-sm" onclick="resetNonExamRules()">기본값 복원</button>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn btn-outline" onclick="closeNonExamRulesModal()">취소</button>
+        <button type="button" class="btn btn-primary" onclick="saveNonExamRules()">저장 및 적용</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 // ============================================================================
 // 전역 상태 (State) 및 상수
@@ -1679,7 +1816,11 @@ const state = {
   highlights: {},
   subjectColors: {},
   needsAutoBatchOnStep3: true,
-  hasManualTimetableEdit: false
+  hasManualTimetableEdit: false,
+  proctors: [],
+  proctorConfig: { twoThreshold: 20, oneThreshold: 1 },
+  proctorAssignments: {},
+  activeProctorDay: ''
 };
 
 // ============================================================================
@@ -1711,7 +1852,10 @@ function createDefaultSession(id = 'session_1', title = '2026학년도 1학기 1
     curriculumBatchConfig: null,
     generated: null,
     needsAutoBatchOnStep3: true,
-    hasManualTimetableEdit: false
+    hasManualTimetableEdit: false,
+    proctors: [],
+    proctorConfig: { twoThreshold: 20, oneThreshold: 1 },
+    proctorAssignments: {}
   };
 }
 
@@ -1742,6 +1886,9 @@ function syncCurrentStateToActiveSession() {
   sess.generated = state.generated;
   sess.needsAutoBatchOnStep3 = state.needsAutoBatchOnStep3;
   sess.hasManualTimetableEdit = state.hasManualTimetableEdit;
+  sess.proctors = state.proctors;
+  sess.proctorConfig = state.proctorConfig;
+  sess.proctorAssignments = state.proctorAssignments;
 }
 
 function loadSession(targetId) {
@@ -1800,6 +1947,9 @@ function loadSession(targetId) {
   state.needsAutoBatchOnStep3 = sess.needsAutoBatchOnStep3 !== undefined
     ? !!sess.needsAutoBatchOnStep3
     : !Object.values(state.subjectSettings).some(c => c?.isExam && c.day && c.period);
+  state.proctors = sess.proctors || [];
+  state.proctorConfig = sess.proctorConfig || { twoThreshold: 20, oneThreshold: 1 };
+  state.proctorAssignments = sess.proctorAssignments || {};
 
   document.getElementById('inpYear').value = state.year;
   document.getElementById('inpSemester').value = state.semester;
@@ -2557,6 +2707,16 @@ function goStep(n) {
   if (n === 5) {
     generateAll({ skipNav: true });
   }
+  if (n === 6) {
+    if (!state.generated && state.students.length > 0) {
+      const hasPlaced = Object.entries(state.subjectsMap).some(([k]) => {
+        const c = state.subjectSettings[k];
+        return c?.isExam && c.day && c.period;
+      });
+      if (hasPlaced) generateAll({ skipNav: true });
+    }
+    renderStep6ProctorAll();
+  }
 }
 
 // ============================================================================
@@ -2600,12 +2760,97 @@ function inferCurriculum(subjName, explicitCurriculum) {
   return (explicitCurriculum && String(explicitCurriculum).trim()) || '일반';
 }
 
+const NON_EXAM_RULES_STORAGE_KEY = 'regular_exam_non_exam_rules_v1';
+const DEFAULT_NON_EXAM_RULES = {
+  pe: [
+    '체육1', '체육2', '운동과 건강', '스포츠 문화', '스포츠 과학',
+    '스포츠 생활1', '스포츠 생활2', '스포츠 개론',
+    '기초 체육 전공 실기', '심화 체육 전공 실기',
+    '스포츠 경기 체력', '스포츠 경기 분석', '스포츠 교육'
+  ],
+  artKeywords: ['음악', '미술'],
+  liberal: [
+    '진로와 직업', '생태와 환경', '인간과 철학', '논리와 사고',
+    '인간과 심리', '교육의 이해', '삶과 종교', '보건',
+    '인간과 경제활동', '논술'
+  ]
+};
+
+function getNonExamRules() {
+  try {
+    const raw = localStorage.getItem(NON_EXAM_RULES_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        pe: Array.isArray(parsed.pe) ? parsed.pe : [...DEFAULT_NON_EXAM_RULES.pe],
+        artKeywords: Array.isArray(parsed.artKeywords) ? parsed.artKeywords : [...DEFAULT_NON_EXAM_RULES.artKeywords],
+        liberal: Array.isArray(parsed.liberal) ? parsed.liberal : [...DEFAULT_NON_EXAM_RULES.liberal]
+      };
+    }
+  } catch (e) {}
+  return {
+    pe: [...DEFAULT_NON_EXAM_RULES.pe],
+    artKeywords: [...DEFAULT_NON_EXAM_RULES.artKeywords],
+    liberal: [...DEFAULT_NON_EXAM_RULES.liberal]
+  };
+}
+
 function isPhysicalOrArt(curriculum, subjName) {
-  const c = String(curriculum || '');
-  const s = String(subjName || '');
-  if (c.includes('체육') || c.includes('예술') || c.includes('음악') || c.includes('미술')) return true;
-  if (/체육|스포츠|운동|건강|음악|미술|연극/.test(s)) return true;
+  const rules = getNonExamRules();
+  const baseName = String(subjName || '').replace(/\s*\(\d+반\)$/, '').trim();
+  const norm = (str) => String(str || '').replace(/\s+/g, '').trim();
+  const normBase = norm(baseName);
+  if (!normBase) return false;
+
+  if (rules.pe.some(item => norm(item) === normBase)) return true;
+  if (rules.artKeywords.some(kw => kw && baseName.includes(kw.trim()))) return true;
+  if (rules.liberal.some(item => norm(item) === normBase)) return true;
   return false;
+}
+
+function openNonExamRulesModal() {
+  const rules = getNonExamRules();
+  document.getElementById('inpNonExamPE').value = rules.pe.join(', ');
+  document.getElementById('inpNonExamArt').value = rules.artKeywords.join(', ');
+  document.getElementById('inpNonExamLiberal').value = rules.liberal.join(', ');
+  document.getElementById('modalNonExamRules').style.display = 'flex';
+}
+
+function closeNonExamRulesModal() {
+  document.getElementById('modalNonExamRules').style.display = 'none';
+}
+
+function resetNonExamRules() {
+  document.getElementById('inpNonExamPE').value = DEFAULT_NON_EXAM_RULES.pe.join(', ');
+  document.getElementById('inpNonExamArt').value = DEFAULT_NON_EXAM_RULES.artKeywords.join(', ');
+  document.getElementById('inpNonExamLiberal').value = DEFAULT_NON_EXAM_RULES.liberal.join(', ');
+}
+
+function saveNonExamRules() {
+  const parseList = (str) => String(str || '').split(',').map(s => s.trim()).filter(Boolean);
+  const newRules = {
+    pe: parseList(document.getElementById('inpNonExamPE').value),
+    artKeywords: parseList(document.getElementById('inpNonExamArt').value),
+    liberal: parseList(document.getElementById('inpNonExamLiberal').value)
+  };
+  try {
+    localStorage.setItem(NON_EXAM_RULES_STORAGE_KEY, JSON.stringify(newRules));
+  } catch (e) {}
+
+  for (const [sKey, info] of Object.entries(state.subjectsMap)) {
+    if (isPhysicalOrArt(info.curriculum, info.subject)) {
+      if (!state.subjectSettings[sKey]) state.subjectSettings[sKey] = { isExam: false, day: null, period: null };
+      state.subjectSettings[sKey].isExam = false;
+      state.subjectSettings[sKey].day = null;
+      state.subjectSettings[sKey].period = null;
+    }
+  }
+  saveToStorage();
+  renderSubjectsOX();
+  renderCoPlaceTable();
+  renderTimetableEditor();
+  closeNonExamRulesModal();
+  if (typeof showToast === 'function') showToast('비출제 과목 설정 저장 및 적용 완료', 600);
 }
 
 // 공통·지정과목 형제 카드 동시 조회 (반별 분할된 과목 카드 함께 이동)
@@ -4750,10 +4995,16 @@ function getTimetableClassColumns(gen) {
     }
     let headerLines = [];
     let headerHtmlLines = [];
+    const makeRoomLineHtml = (p, prefixHtml, suffix) => `
+      <div style="display:flex; align-items:flex-start; text-align:left;">
+        <span style="flex-shrink:0; white-space:nowrap;">${prefixHtml}<span style="color:#dc2626; font-weight:700;">${p.room}</span>&nbsp;:&nbsp;</span>
+        <span style="flex:1; min-width:0; word-break:keep-all;">${p.nums}${suffix}</span>
+      </div>`;
+
     if (parts.length === 1) {
       const p = parts[0];
       headerLines = [`(${p.room} : ${p.nums})`];
-      headerHtmlLines = [`(<span style="color:#dc2626; font-weight:700;">${p.room}</span> : ${p.nums})`];
+      headerHtmlLines = [makeRoomLineHtml(p, '(', ')')];
     } else if (parts.length >= 2) {
       headerLines = parts.map((p, idx) => {
         const txt = `${p.room} : ${p.nums}`;
@@ -4762,10 +5013,9 @@ function getTimetableClassColumns(gen) {
         return txt;
       });
       headerHtmlLines = parts.map((p, idx) => {
-        const html = `<span style="color:#dc2626; font-weight:700;">${p.room}</span> : ${p.nums}`;
-        if (idx === 0) return `(${html}`;
-        if (idx === parts.length - 1) return `${html})`;
-        return html;
+        const prefixHtml = idx === 0 ? '(' : '<span style="visibility:hidden;">(</span>';
+        const suffix = idx === parts.length - 1 ? ')' : '';
+        return makeRoomLineHtml(p, prefixHtml, suffix);
       });
     }
     return {
@@ -4802,7 +5052,7 @@ function renderTimetableOutput() {
   const classCols = getTimetableClassColumns(gen);
   const title = `${state.year}학년도 ${state.semester}학기 ${state.examRound} 정기시험 시간표`;
 
-  const classColMinW = 210;
+  const classColMinW = 160;
   const colWidths = classCols.map(() => classColMinW);
   const estimateSubjPx = (txt) => {
     let px = 22;
@@ -4846,21 +5096,30 @@ function renderTimetableOutput() {
     }
   }
 
-  // 학급 열 너비는 최소 210px + 과목명 셀 길이만 고려(헤더 번호·교실 줄은 줄바꿈 허용)
+  // 페이지 가로 폭(1045px)에 여유가 있으면 남는 너비를 학급 열에 균등 분배하여 열 너비 확장
+  const rawTotalW = 115 + 110 + colWidths.reduce((a, b) => a + b, 0);
+  if (rawTotalW < 1045 && classCols.length > 0) {
+    const extraPerCol = Math.floor((1045 - rawTotalW) / classCols.length);
+    for (let i = 0; i < colWidths.length; i++) colWidths[i] += extraPerCol;
+  }
   const estTotalW = 115 + 110 + colWidths.reduce((a, b) => a + b, 0);
   const estRowH = Math.max(46, maxSubjsPerCell * 20 + 18);
-  const estTotalH = 54 + 68 + gen.days.length * gen.maxPeriod * estRowH;
-  const printZoom = Math.max(0.42, Math.min(1, 1045 / estTotalW, 710 / estTotalH)).toFixed(3);
+  const totalBodyRows = Math.max(1, gen.days.length * gen.maxPeriod);
+  const estTotalH = 54 + 68 + totalBodyRows * estRowH;
+  const zoomW = Math.min(1, 1045 / estTotalW);
+  const printZoomNum = Math.max(0.42, Math.min(zoomW, 700 / estTotalH));
+  const printZoom = printZoomNum.toFixed(3);
+  const printTtRowH = Math.max(estRowH, Math.floor(((700 / printZoomNum) - 126) / totalBodyRows));
 
   document.getElementById('outputTimetableArea').innerHTML = `
-    <div class="exam-tt-box" style="--tt-print-zoom:${printZoom}; overflow-x:auto;">
+    <div class="exam-tt-box" style="--tt-print-zoom:${printZoom}; --tt-print-row-h:${printTtRowH}px; overflow-x:auto;">
       <h2 class="exam-tt-title">${title}</h2>
-      <table class="tt-output" style="table-layout:fixed; width:${estTotalW}px;">
+      <table class="tt-output" style="table-layout:fixed; width:${estTotalW}px; margin:0 auto;">
         <thead>
           <tr>
             <th class="col-day" style="width:115px; min-width:115px; background:#FFFF00; color:#0f172a;">날짜</th>
             <th class="col-period" style="width:110px; min-width:110px; background:#FFFF00; color:#0f172a;">교시</th>
-            ${classCols.map((c, cIdx) => `<th style="width:${colWidths[cIdx]}px; min-width:${colWidths[cIdx]}px; background:#FFFF00; color:#0f172a; vertical-align:middle;"><div>${c.clsKey}</div>${c.headerHtmlLines?.length ? `<div style="text-align:left; font-weight:600; font-size:11px; color:#334155; line-height:1.35; margin-top:3px; padding-left:4px; word-break:keep-all;">${c.headerHtmlLines.join('<br>')}</div>` : ''}</th>`).join('')}
+            ${classCols.map((c, cIdx) => `<th style="width:${colWidths[cIdx]}px; min-width:${colWidths[cIdx]}px; background:#FFFF00; color:#0f172a; vertical-align:top;"><div style="margin-top:7px;">${c.clsKey}</div>${c.headerHtmlLines?.length ? `<div style="text-align:left; font-weight:600; font-size:11px; color:#334155; line-height:1.35; margin-top:4px; padding-left:4px;">${c.headerHtmlLines.join('')}</div>` : ''}</th>`).join('')}
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>
@@ -5290,7 +5549,7 @@ function exportTimetableExcel() {
     };
   }
 
-  const colMaxSubjWch = classCols.map(() => 36);
+  const colMaxSubjWch = classCols.map(() => 26);
   const estimateSubjWch = (txt) => {
     let w = 4;
     for (const ch of String(txt || '')) {
@@ -5374,10 +5633,16 @@ function exportTimetableExcel() {
     }
   }
 
+  const rawTotalWch = 9 + 12 + colMaxSubjWch.reduce((a, b) => a + b, 0);
+  if (rawTotalWch < 145 && classCols.length > 0) {
+    const extraWch = Math.floor((145 - rawTotalWch) / classCols.length);
+    for (let i = 0; i < colMaxSubjWch.length; i++) colMaxSubjWch[i] += extraWch;
+  }
+
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws['!merges'] = merges;
   ws['!rows'] = rowHeights;
-  ws['!cols'] = [{ wch: 12 }, { wch: 12 }, ...classCols.map((_, cIdx) => ({ wch: colMaxSubjWch[cIdx] || 36 }))];
+  ws['!cols'] = [{ wch: 9 }, { wch: 12 }, ...classCols.map((_, cIdx) => ({ wch: colMaxSubjWch[cIdx] || 26 }))];
   ws['!pageSetup'] = { orientation: 'landscape', paperSize: 9, fitToWidth: 1, fitToHeight: 1 };
 
   const lastRowIdx = curRow - 1;
@@ -5806,6 +6071,536 @@ function loadSampleData() {
     }];
     rebuildAllFromUploadedFiles(true);
   }
+}
+
+// ============================================================================
+// STEP 6: 감독 시간표 작성
+// ============================================================================
+function getProctorDays() {
+  if (state.generated?.days?.length) return state.generated.days;
+  return Object.keys(state.dayDates).sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
+}
+
+function getProctorMaxPeriod() {
+  return Number(state.generated?.maxPeriod || state.editorMaxPeriods || 3);
+}
+
+function updateProctorConfig() {
+  const twoEl = document.getElementById('inpProctorTwoMin');
+  const oneEl = document.getElementById('inpProctorOneMin');
+  const twoVal = Math.max(1, Number(twoEl?.value || 20));
+  const oneVal = Math.max(1, Number(oneEl?.value || 1));
+  state.proctorConfig = { twoThreshold: twoVal, oneThreshold: oneVal };
+  saveToStorage();
+  renderProctorTimetable();
+}
+
+function addProctorFromInput() {
+  const inp = document.getElementById('inpNewProctorName');
+  if (!inp) return;
+  const raw = inp.value.trim();
+  if (!raw) return;
+  const names = raw.split(/[,\n]+/).map(s => s.trim()).filter(Boolean);
+  if (names.length === 0) return;
+
+  if (!Array.isArray(state.proctors)) state.proctors = [];
+  let maxNum = state.proctors.reduce((m, p) => Math.max(m, Number(p.num) || 0), 0);
+  for (const name of names) {
+    maxNum += 1;
+    state.proctors.push({
+      id: `proc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      num: maxNum,
+      name,
+      unavailable: {}
+    });
+  }
+  inp.value = '';
+  saveToStorage();
+  renderStep6ProctorAll();
+}
+
+function removeProctor(procId) {
+  state.proctors = (state.proctors || []).filter(p => p.id !== procId);
+  if (state.proctorAssignments) {
+    for (const [k, arr] of Object.entries(state.proctorAssignments)) {
+      if (Array.isArray(arr)) {
+        state.proctorAssignments[k] = arr.map(id => (id === procId ? '' : id));
+      }
+    }
+  }
+  saveToStorage();
+  renderStep6ProctorAll();
+}
+
+function openProctorEditModal(procId) {
+  const proc = (state.proctors || []).find(p => p.id === procId);
+  if (!proc) return;
+  document.getElementById('editProctorId').value = proc.id;
+  document.getElementById('editProctorNum').value = proc.num;
+  document.getElementById('editProctorName').value = proc.name;
+
+  const days = getProctorDays();
+  const maxP = getProctorMaxPeriod();
+  const unavail = proc.unavailable || {};
+
+  let rowsHtml = '';
+  for (let p = 1; p <= maxP; p++) {
+    rowsHtml += `<tr><td style="font-weight:700; background:#f8fafc;">${p}교시</td>`;
+    for (const d of days) {
+      const dpKey = `${d}|${p}`;
+      const isUnavail = !!unavail[dpKey];
+      rowsHtml += `
+        <td style="background:${isUnavail ? '#fef2f2' : '#ffffff'};">
+          <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-size:12px; font-weight:700; color:${isUnavail ? '#dc2626' : '#334155'};">
+            <input type="checkbox" class="chk-proctor-unavail" data-dp="${dpKey}" ${isUnavail ? 'checked' : ''} />
+            <span>${isUnavail ? '불가' : '가능'}</span>
+          </label>
+        </td>`;
+    }
+    rowsHtml += `</tr>`;
+  }
+
+  document.getElementById('editProctorUnavailableGrid').innerHTML = `
+    <table class="data-table" style="font-size:12px;">
+      <thead>
+        <tr>
+          <th style="width:80px;">교시</th>
+          ${days.map(d => `<th>${d}${state.dayDates[d] ? `<br><small style="font-weight:500;">(${state.dayDates[d]})</small>` : ''}</th>`).join('')}
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+  `;
+
+  document.querySelectorAll('.chk-proctor-unavail').forEach(chk => {
+    chk.addEventListener('change', () => {
+      const td = chk.closest('td');
+      const span = chk.nextElementSibling;
+      if (chk.checked) {
+        if (td) td.style.background = '#fef2f2';
+        if (span) { span.textContent = '불가'; span.style.color = '#dc2626'; }
+      } else {
+        if (td) td.style.background = '#ffffff';
+        if (span) { span.textContent = '가능'; span.style.color = '#334155'; }
+      }
+    });
+  });
+
+  document.getElementById('modalProctorEdit').style.display = 'flex';
+}
+
+function closeProctorEditModal() {
+  document.getElementById('modalProctorEdit').style.display = 'none';
+}
+
+function saveProctorEdit() {
+  const procId = document.getElementById('editProctorId').value;
+  const proc = (state.proctors || []).find(p => p.id === procId);
+  if (!proc) return;
+  const newNum = Math.max(1, Number(document.getElementById('editProctorNum').value) || proc.num);
+  const newName = document.getElementById('editProctorName').value.trim();
+  if (!newName) return alert('교사명을 입력해 주세요.');
+
+  proc.num = newNum;
+  proc.name = newName;
+  const newUnavail = {};
+  document.querySelectorAll('.chk-proctor-unavail').forEach(chk => {
+    if (chk.checked) newUnavail[chk.dataset.dp] = true;
+  });
+  proc.unavailable = newUnavail;
+
+  // 불가 시간으로 설정된 기존 배정은 해제
+  if (state.proctorAssignments) {
+    for (const [k, arr] of Object.entries(state.proctorAssignments)) {
+      const [d, pStr] = k.split('|');
+      if (newUnavail[`${d}|${pStr}`] && Array.isArray(arr)) {
+        state.proctorAssignments[k] = arr.map(id => (id === procId ? '' : id));
+      }
+    }
+  }
+
+  saveToStorage();
+  closeProctorEditModal();
+  renderStep6ProctorAll();
+}
+
+function getRoomProctorContext(gen) {
+  if (!gen) return [];
+  const days = getProctorDays();
+  const maxP = getProctorMaxPeriod();
+  const twoMin = Number(state.proctorConfig?.twoThreshold ?? 20);
+  const oneMin = Number(state.proctorConfig?.oneThreshold ?? 1);
+
+  return gen.roomKeys.map(roomName => {
+    const rmObj = state.rooms.find(r => r.name === roomName);
+    if (!rmObj) return null;
+
+    const stusInRoom = [];
+    const clsNums = {};
+    const gradesSet = new Set();
+
+    for (let col = 1; col <= rmObj.cols.length; col++) {
+      for (let row = 1; row <= rmObj.cols[col - 1]; row++) {
+        const stu = gen.seatMap[`${roomName}|${col}|${row}`];
+        if (!stu) continue;
+        stusInRoom.push(stu);
+        gradesSet.add(stu.grade);
+        const clsKey = `${stu.grade}학년 ${stu.cls}반`;
+        if (!clsNums[clsKey]) clsNums[clsKey] = [];
+        clsNums[clsKey].push(stu.num);
+      }
+    }
+
+    const clsSummary = Object.keys(clsNums)
+      .sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }))
+      .map(ck => `${ck}: ${formatSeatNumRanges(clsNums[ck])}`)
+      .join(', ');
+
+    const grades = [...gradesSet].sort((a, b) => a - b);
+    const slotData = {}; // `${d}|${p}` -> { byGrade: { g -> [{ subj, count }] }, total: number, reqCount: number }
+
+    for (const d of days) {
+      for (let p = 1; p <= maxP; p++) {
+        const byGrade = {};
+        let total = 0;
+        for (const g of grades) {
+          const counts = {};
+          const candidates = gen.dayTT[`${d}|${g}|${p}`] || [];
+          for (const stu of stusInRoom) {
+            if (stu.grade !== g) continue;
+            for (const cs of candidates) {
+              const sk = `${g}|${cs}`;
+              if (state.subjectSettings[sk]?.isExam === false) continue;
+              if (state.subjectsMap[sk]?.students.has(stu.sid)) {
+                const disp = getDisplaySubjectName(cs, g);
+                counts[disp] = (counts[disp] || 0) + 1;
+                total++;
+                break;
+              }
+            }
+          }
+          byGrade[g] = Object.entries(counts)
+            .sort((a, b) => a[0].localeCompare(b[0], 'ko'))
+            .map(([subj, count]) => ({ subj, count }));
+        }
+        const reqCount = total >= twoMin ? 2 : (total >= oneMin ? 1 : 0);
+        slotData[`${d}|${p}`] = { byGrade, total, reqCount };
+      }
+    }
+
+    return { roomName, clsSummary, grades, slotData };
+  }).filter(Boolean);
+}
+
+function getProctorCountsByDay() {
+  const days = getProctorDays();
+  const counts = {}; // procId -> { [day]: number, total: number }
+  for (const p of (state.proctors || [])) {
+    counts[p.id] = { total: 0 };
+    days.forEach(d => { counts[p.id][d] = 0; });
+  }
+  for (const [k, arr] of Object.entries(state.proctorAssignments || {})) {
+    const day = k.split('|')[0];
+    if (!Array.isArray(arr)) continue;
+    for (const procId of arr) {
+      if (procId && counts[procId]) {
+        counts[procId][day] = (counts[procId][day] || 0) + 1;
+        counts[procId].total += 1;
+      }
+    }
+  }
+  return counts;
+}
+
+function renderProctorListTable() {
+  const days = getProctorDays();
+  const counts = getProctorCountsByDay();
+  const thead = document.querySelector('#tblProctorList thead');
+  const tbody = document.querySelector('#tblProctorList tbody');
+  if (!thead || !tbody) return;
+
+  thead.innerHTML = `
+    <tr>
+      <th style="width:52px;">번호</th>
+      <th>교사명</th>
+      ${days.map(d => `<th style="width:54px;">${d}</th>`).join('')}
+      <th style="width:46px;">계</th>
+      <th style="width:46px;">삭제</th>
+    </tr>
+  `;
+
+  const list = [...(state.proctors || [])].sort((a, b) => (a.num - b.num) || a.name.localeCompare(b.name, 'ko'));
+  if (list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="${4 + days.length}" style="padding:20px; color:var(--text-muted);">위 입력창에서 감독 교사를 등록해 주세요.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = list.map(proc => {
+    const c = counts[proc.id] || { total: 0 };
+    const unavailCount = Object.keys(proc.unavailable || {}).filter(k => proc.unavailable[k]).length;
+    const unavailBadge = unavailCount > 0
+      ? ` <span style="font-size:10px; background:#fef2f2; color:#dc2626; border:1px solid #fecaca; border-radius:4px; padding:1px 4px;">불가 ${unavailCount}</span>`
+      : '';
+    return `
+      <tr>
+        <td><strong>${proc.num}</strong></td>
+        <td style="text-align:left;">
+          <button type="button" onclick="openProctorEditModal('${proc.id}')"
+            style="background:transparent; border:none; padding:0; font-weight:700; color:var(--primary); cursor:pointer; font-size:12.5px; text-decoration:underline;"
+            title="클릭하여 교사 정보 및 감독 불가능한 시간 설정">${proc.name}</button>${unavailBadge}
+        </td>
+        ${days.map(d => `<td><strong>${c[d] || 0}</strong></td>`).join('')}
+        <td style="background:#f8fafc; font-weight:800; color:var(--primary);">${c.total || 0}</td>
+        <td><button type="button" class="btn btn-danger-outline btn-sm" style="padding:2px 6px; font-size:11px;" onclick="removeProctor('${proc.id}')">×</button></td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function selectProctorDay(d) {
+  state.activeProctorDay = d;
+  renderProctorTimetable();
+}
+
+function setProctorAssignment(day, period, targetKey, slotIdx, procId) {
+  const key = `${day}|${period}|${targetKey}`;
+  if (!state.proctorAssignments) state.proctorAssignments = {};
+  if (!Array.isArray(state.proctorAssignments[key])) state.proctorAssignments[key] = [];
+  state.proctorAssignments[key][slotIdx] = procId || '';
+  saveToStorage();
+  renderProctorListTable();
+  renderProctorTimetable();
+}
+
+function autoAssignProctors() {
+  const gen = state.generated;
+  if (!gen) {
+    alert('먼저 4단계에서 [시간표 및 좌석 배치표 작성하기]를 실행해 주세요.');
+    return;
+  }
+  const proctors = [...(state.proctors || [])].sort((a, b) => a.num - b.num);
+  if (proctors.length === 0) {
+    alert('먼저 왼쪽에서 감독 교사를 등록해 주세요.');
+    return;
+  }
+
+  const days = getProctorDays();
+  const maxP = getProctorMaxPeriod();
+  const roomCtxList = getRoomProctorContext(gen);
+
+  state.proctorAssignments = {};
+  const totalCount = {};
+  const dayCount = {};
+  proctors.forEach(p => {
+    totalCount[p.id] = 0;
+    dayCount[p.id] = {};
+    days.forEach(d => { dayCount[p.id][d] = 0; });
+  });
+
+  for (const d of days) {
+    for (let p = 1; p <= maxP; p++) {
+      const usedInSlot = new Set();
+      const pickBestProctor = () => {
+        const avail = proctors.filter(pr => !usedInSlot.has(pr.id) && !pr.unavailable?.[`${d}|${p}`]);
+        if (avail.length === 0) return '';
+        avail.sort((a, b) => {
+          if (totalCount[a.id] !== totalCount[b.id]) return totalCount[a.id] - totalCount[b.id];
+          if ((dayCount[a.id][d] || 0) !== (dayCount[b.id][d] || 0)) return (dayCount[a.id][d] || 0) - (dayCount[b.id][d] || 0);
+          return a.num - b.num;
+        });
+        const chosen = avail[0];
+        usedInSlot.add(chosen.id);
+        totalCount[chosen.id] += 1;
+        dayCount[chosen.id][d] = (dayCount[chosen.id][d] || 0) + 1;
+        return chosen.id;
+      };
+
+      // 교실별 배정
+      for (const rm of roomCtxList) {
+        const reqCount = rm.slotData[`${d}|${p}`]?.reqCount || 0;
+        if (reqCount > 0) {
+          const arr = [];
+          for (let i = 0; i < reqCount; i++) arr.push(pickBestProctor());
+          state.proctorAssignments[`${d}|${p}|${rm.roomName}`] = arr;
+        }
+      }
+
+      // 복도 감독 배정 (교시당 2명)
+      state.proctorAssignments[`${d}|${p}|__CORRIDOR__`] = [pickBestProctor(), pickBestProctor()];
+    }
+  }
+
+  saveToStorage();
+  renderProctorListTable();
+  renderProctorTimetable();
+}
+
+function clearProctorAssignments() {
+  if (!confirm('배정된 모든 감독 시간표를 비우시겠습니까?')) return;
+  state.proctorAssignments = {};
+  saveToStorage();
+  renderProctorListTable();
+  renderProctorTimetable();
+}
+
+function renderProctorTimetable() {
+  const gen = state.generated;
+  const tabsEl = document.getElementById('proctorDayTabs');
+  const wrapEl = document.getElementById('proctorTimetableWrap');
+  if (!tabsEl || !wrapEl) return;
+
+  if (!gen) {
+    tabsEl.innerHTML = '';
+    wrapEl.innerHTML = `<div class="alert alert-warn">먼저 4단계에서 <strong>[시간표 및 좌석 배치표 작성하기]</strong>를 실행하면 교실별 응시 인원이 자동으로 반영됩니다.</div>`;
+    return;
+  }
+
+  const days = getProctorDays();
+  if (!state.activeProctorDay || !days.includes(state.activeProctorDay)) {
+    state.activeProctorDay = days[0] || '';
+  }
+  const day = state.activeProctorDay;
+
+  tabsEl.innerHTML = days.map(d => {
+    const dateLabel = state.dayDates[d] ? ` (${state.dayDates[d]})` : '';
+    return `<button type="button" class="sub-tab ${d === day ? 'active' : ''}" onclick="selectProctorDay('${d}')">${d}${dateLabel}</button>`;
+  }).join('');
+
+  const maxP = getProctorMaxPeriod();
+  const roomCtxList = getRoomProctorContext(gen);
+  const proctors = [...(state.proctors || [])].sort((a, b) => a.num - b.num);
+
+  // 헤더 1행 (교시 | 교실명 (n학년 n반: 번호~번호...) | 복도 감독)
+  // 헤더 2행 (교실별 학년 구분)
+  const roomHeaderRow1 = roomCtxList.map(rm => {
+    const span = Math.max(1, rm.grades.length);
+    return `
+      <th colspan="${span}" style="min-width:${span * 130}px;">
+        <div style="font-size:13px;">${rm.roomName}</div>
+        ${rm.clsSummary ? `<div style="font-size:10.5px; font-weight:600; color:#334155; white-space:normal; line-height:1.3; margin-top:2px;">(${rm.clsSummary})</div>` : ''}
+      </th>
+    `;
+  }).join('');
+
+  const roomHeaderRow2 = roomCtxList.map(rm => {
+    if (rm.grades.length === 0) return `<th style="font-size:11px; background:#dcfce7;">-</th>`;
+    return rm.grades.map(g => `<th style="font-size:11.5px; background:#dcfce7; min-width:120px;">${g}학년</th>`).join('');
+  }).join('');
+
+  const buildProctorSelect = (period, targetKey, slotIdx, selectedId, usedInPeriodSet) => {
+    const escTarget = targetKey.replace(/'/g, "\\'");
+    const opts = [`<option value="">(선택)</option>`].concat(proctors.map(pr => {
+      const isUnavail = !!pr.unavailable?.[`${day}|${period}`];
+      const isDup = !!(selectedId !== pr.id && usedInPeriodSet.has(pr.id));
+      const tag = isUnavail ? ' [불가]' : (isDup ? ' [중복]' : '');
+      return `<option value="${pr.id}" ${selectedId === pr.id ? 'selected' : ''}>${pr.num}. ${pr.name}${tag}</option>`;
+    })).join('');
+    return `
+      <select style="width:100%; font-size:11.5px; padding:3px 4px; ${selectedId ? 'font-weight:700; border-color:var(--primary); background:#eff6ff;' : ''}"
+        onchange="setProctorAssignment('${day}', ${period}, '${escTarget}', ${slotIdx}, this.value)">${opts}</select>
+    `;
+  };
+
+  let bodyHtml = '';
+  for (let p = 1; p <= maxP; p++) {
+    // 해당 교시에 배정된 교사 집합(중복 표시용)
+    const usedInPeriod = new Set();
+    for (const [k, arr] of Object.entries(state.proctorAssignments || {})) {
+      if (k.startsWith(`${day}|${p}|`) && Array.isArray(arr)) {
+        arr.forEach(id => { if (id) usedInPeriod.add(id); });
+      }
+    }
+
+    // 1) 과목명(응시 학생 수) 행
+    let subjCellsHtml = '';
+    for (const rm of roomCtxList) {
+      const sData = rm.slotData[`${day}|${p}`];
+      if (rm.grades.length === 0) {
+        subjCellsHtml += `<td style="color:#94a3b8;">-</td>`;
+      } else {
+        for (const g of rm.grades) {
+          const list = sData?.byGrade?.[g] || [];
+          if (list.length > 0) {
+            const lines = list.map(item => `${g}학년 ${item.subj} (<strong>${item.count}명</strong>)`).join('<br>');
+            subjCellsHtml += `<td style="font-size:11.5px; line-height:1.4; background:#ffffff;">${lines}</td>`;
+          } else {
+            subjCellsHtml += `<td style="font-size:11.5px; color:#94a3b8; background:#f8fafc;">자습</td>`;
+          }
+        }
+      }
+    }
+
+    // 복도 감독 (각 교시당 2명)
+    const corArr = state.proctorAssignments?.[`${day}|${p}|__CORRIDOR__`] || [];
+    const corHtml = `
+      <td rowspan="2" style="background:#fffbeb; vertical-align:middle;">
+        <div style="display:flex; flex-direction:column; gap:4px;">
+          ${buildProctorSelect(p, '__CORRIDOR__', 0, corArr[0] || '', usedInPeriod)}
+          ${buildProctorSelect(p, '__CORRIDOR__', 1, corArr[1] || '', usedInPeriod)}
+        </div>
+      </td>
+    `;
+
+    // 2) 교실별 감독 배정 행
+    let proctorCellsHtml = '';
+    for (const rm of roomCtxList) {
+      const span = Math.max(1, rm.grades.length);
+      const sData = rm.slotData[`${day}|${p}`] || { total: 0, reqCount: 0 };
+      const rmArr = state.proctorAssignments?.[`${day}|${p}|${rm.roomName}`] || [];
+      if (sData.reqCount === 0) {
+        proctorCellsHtml += `<td colspan="${span}" style="background:#f8fafc; font-size:11px; color:#94a3b8;">감독 미배정 (0명)</td>`;
+      } else {
+        const selects = [];
+        for (let i = 0; i < sData.reqCount; i++) {
+          selects.push(buildProctorSelect(p, rm.roomName, i, rmArr[i] || '', usedInPeriod));
+        }
+        proctorCellsHtml += `
+          <td colspan="${span}" style="background:#f8fafc; padding:5px 6px;">
+            <div style="display:flex; flex-direction:column; gap:3px;">
+              <div style="font-size:10.5px; color:var(--text-muted); font-weight:700;">응시 ${sData.total}명 · 감독 ${sData.reqCount}명</div>
+              <div style="display:flex; gap:4px;">${selects.join('')}</div>
+            </div>
+          </td>
+        `;
+      }
+    }
+
+    bodyHtml += `
+      <tr>
+        <td rowspan="2" style="font-weight:800; background:#f8fafc; white-space:nowrap;">${p}교시</td>
+        ${subjCellsHtml}
+        ${corHtml}
+      </tr>
+      <tr>
+        ${proctorCellsHtml}
+      </tr>
+    `;
+  }
+
+  wrapEl.innerHTML = `
+    <table class="data-table" id="tblProctorTimetable" style="font-size:12px;">
+      <thead>
+        <tr>
+          <th rowspan="2" style="width:66px;">교시</th>
+          ${roomHeaderRow1}
+          <th rowspan="2" style="min-width:150px; background:#fef3c7;">복도 감독<br><small style="font-weight:600; color:#92400e;">(각 2명)</small></th>
+        </tr>
+        <tr>
+          ${roomHeaderRow2}
+        </tr>
+      </thead>
+      <tbody>${bodyHtml}</tbody>
+    </table>
+  `;
+}
+
+function renderStep6ProctorAll() {
+  const twoEl = document.getElementById('inpProctorTwoMin');
+  const oneEl = document.getElementById('inpProctorOneMin');
+  if (twoEl) twoEl.value = state.proctorConfig?.twoThreshold ?? 20;
+  if (oneEl) oneEl.value = state.proctorConfig?.oneThreshold ?? 1;
+  renderProctorListTable();
+  renderProctorTimetable();
 }
 
 init();
