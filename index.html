@@ -6220,9 +6220,10 @@ function openProctorEditModal(procId) {
   const unavail = proc.unavailable || {};
 
   let rowsHtml = '';
-  for (let p = 1; p <= maxP; p++) {
-    rowsHtml += `<tr><td style="font-weight:700; background:#f8fafc;">${p}교시</td>`;
-    for (const d of days) {
+  for (const d of days) {
+    const dayLabel = `${d}${state.dayDates[d] ? `<br><small style="font-weight:500;">(${state.dayDates[d]})</small>` : ''}`;
+    rowsHtml += `<tr><td style="font-weight:700; background:#f8fafc;">${dayLabel}</td>`;
+    for (let p = 1; p <= maxP; p++) {
       const dpKey = `${d}|${p}`;
       const isUnavail = !!unavail[dpKey];
       rowsHtml += `
@@ -6236,12 +6237,17 @@ function openProctorEditModal(procId) {
     rowsHtml += `</tr>`;
   }
 
+  let periodHeadersHtml = '';
+  for (let p = 1; p <= maxP; p++) {
+    periodHeadersHtml += `<th>${p}교시</th>`;
+  }
+
   document.getElementById('editProctorUnavailableGrid').innerHTML = `
     <table class="data-table" style="font-size:12px;">
       <thead>
         <tr>
-          <th style="width:80px;">교시</th>
-          ${days.map(d => `<th>${d}${state.dayDates[d] ? `<br><small style="font-weight:500;">(${state.dayDates[d]})</small>` : ''}</th>`).join('')}
+          <th style="width:90px;">일차</th>
+          ${periodHeadersHtml}
         </tr>
       </thead>
       <tbody>${rowsHtml}</tbody>
